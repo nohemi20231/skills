@@ -11,6 +11,7 @@ How to pick the number and cut a release: "Releasing a change" in the [README](R
 - `research-approve-build-verify`: the fallback SC-1 line counts a cited page as a source only when it was fetched and read, to match the `design-rulebook` text.
 - `research-approve-build-verify`: the Phase 6 report names the delivery state (written, committed, pushed, PR open, CI green, merged): the last one checked where the change lands, and the command that showed it, so the next session's sync checks a claim instead of asking "was it pushed".
 - `research-approve-build-verify`: the proposal header carries a third line, `- **Base:** <commit>`, the commit the analysts read, and QA first confirms that the branch and the start of the diff match the proposal, so a `path:line` in an approved proposal can still be resolved after the build.
+- Sync: a target can name a repo of this repo's owner without the owner (`repo: list-assistant`); the matrix script fills it in from `GITHUB_REPOSITORY_OWNER`. `list-assistant` is the first target, for `pr-design-map` and `research-approve-build-verify`; it syncs once the skills-sync GitHub App is installed there and the two settings under 'One-time setup' exist.
 
 ## 1.0.0 - First versioned release (2026-11-01)
 - `research-approve-build-verify`: adds a feature to an existing app in phases: sync, parallel read-only research, a design proposal that waits for approval, TDD build, fresh-context QA and an evidence report. It recalls kept lessons, extracts a shared step before its third copy, and keeps tests off real time.
