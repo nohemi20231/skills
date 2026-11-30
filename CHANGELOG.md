@@ -9,6 +9,8 @@ How to pick the number and cut a release: "Releasing a change" in the [README](R
 - CI: every workflow action runs on Node 24 (`actions/checkout` v7, `actions/create-github-app-token` v3, `peter-evans/create-pull-request` v8).
 - `research-approve-build-verify`: an analyst that claims a complete list (every consumer, all call sites, no other use) gives the search pattern, the folders searched and what it left out, and the proposal carries the left-out part as a risk or searches it first, so a partial search is not read as the full set.
 - `research-approve-build-verify`: the fallback SC-1 line counts a cited page as a source only when it was fetched and read, to match the `design-rulebook` text.
+- `research-approve-build-verify`: the Phase 6 report names the delivery state (written, committed, pushed, PR open, CI green, merged): the last one checked where the change lands, and the command that showed it, so the next session's sync checks a claim instead of asking "was it pushed".
+- `research-approve-build-verify`: the proposal header carries a third line, `- **Base:** <commit>`, the commit the analysts read, and QA first confirms that the branch and the start of the diff match the proposal, so a `path:line` in an approved proposal can still be resolved after the build.
 
 ## 1.0.0 - First versioned release (2026-11-01)
 - `research-approve-build-verify`: adds a feature to an existing app in phases: sync, parallel read-only research, a design proposal that waits for approval, TDD build, fresh-context QA and an evidence report. It recalls kept lessons, extracts a shared step before its third copy, and keeps tests off real time.
