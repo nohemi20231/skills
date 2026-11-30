@@ -23,7 +23,7 @@ Each checkpoint shows the recommended option first. The user approves the list o
 
 The SC ids come from the `design-rulebook` skill. When it is installed, its text is the rule; otherwise these lines are.
 
-- **SC-1 Source or park.** An item enters scope only with a source: the user's words, a cited production failure that would hit this deployment, or a cited law, carrier or platform rule that applies to it. Anything else is one line in `docs/parked.md`.
+- **SC-1 Source or park.** An item enters scope only with a source: the user's words, a cited production failure that would hit this deployment, or a cited law, carrier or platform rule that applies to it. A cited page counts as a source only when it was fetched and read; a search-result snippet or memory does not. Anything else is one line in `docs/parked.md`.
 - **SC-4 Slice cap.** One PR, about 500 changed production lines (tests excluded), at most 5 technical defaults. Over the cap, cut to the part the user can use and park the rest; the cut is not a question.
 - **SC-6 Process fits risk.** Default is the light loop: research, a one-screen proposal, the scope check, TDD, one QA pass, a PR. Full process (ADR, contract logs, design map) only for a new module or service, a change to a contract between modules, or a new outside service.
 - **SC-7 Ask-list.** Ask the user only about money (a new paid service, or more than $5/month added), anything hard to undo (deleting data, registrations, external accounts), a request that would exceed twice the slice cap, or behaviour that notifies the user more often or changes what happens to their data.
@@ -99,7 +99,7 @@ Before editing anything, launch three `read-only-analyst` agents in parallel (se
 
 ## Phase 2: Synthesize, scope-check, propose
 
-Merge the three reports into a design proposal. The analysts cannot run commands: run the ones their reports name under "Unverified" before those points go into the proposal. Present it in this order:
+Merge the three reports into a design proposal. The analysts cannot run commands: run the ones their reports name under "Unverified" before those points go into the proposal. What a report lists as left out of a complete-list search goes into Risks, or is searched before the proposal is written. Present it in this order:
 
 1. **Architecture diagram first**: components touched, new pieces, and how data and calls flow. Then any sequence or data-model diagrams that help.
 2. The smallest change that delivers the feature, file by file.
