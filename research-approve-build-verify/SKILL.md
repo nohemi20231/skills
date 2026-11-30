@@ -109,7 +109,7 @@ Merge the three reports into a design proposal. The analysts cannot run commands
 6. **Scope table**: every scope item with its source (`design-rulebook` SC-1: the user's words, a cited failure that would hit this deployment, or a cited rule that applies to it), the estimated production lines against the slice cap (SC-4), and the parked items, one line each, added to `docs/parked.md`.
 7. Questions for the user: only ask-list items (SC-7). Decide everything else and list it as technical defaults (at most 5).
 
-The proposal opens with the lines `- **Branch:** <branch>` and `- **Status:** ...`; before any code, the status reads `APPROVED` with its source (the user's words, or the approved slice list). A PR check or hook may match these lines. Check every claim the proposal makes about existing code against the code itself (file and line) before writing it down. Write user-facing text (replies, error messages) word for word in the proposal.
+The proposal opens with the lines `- **Branch:** <branch>`, `- **Status:** ...` and `- **Base:** <commit>`; before any code, the status reads `APPROVED` with its source (the user's words, or the approved slice list). A PR check or hook may match the first two lines. **Base** is the commit the analysts read: the `git rev-parse HEAD` line of the record taken before their launch (see Agents). With it, a reader can still resolve every `path:line` in the proposal after the build has moved the lines. Check every claim the proposal makes about existing code against the code itself (file and line) before writing it down. Write user-facing text (replies, error messages) word for word in the proposal.
 
 A proposal for a small slice looks like this (headings and order fixed, content illustrative):
 
@@ -117,6 +117,7 @@ A proposal for a small slice looks like this (headings and order fixed, content 
 ## Design: order cancellation by customer
 - **Branch:** feature/order-cancel
 - **Status:** PROPOSED
+- **Base:** 3f2a9c1
 
 ### Architecture
 [diagram: OrderController -> OrderService.cancel -> OrderRepository; emits OrderCancelled event]
@@ -169,7 +170,7 @@ Stay within the approved design. If implementation reveals the design will not w
 
 ## Phase 4: Independent QA with fresh context
 
-Launch the `qa-verifier` agent (see Agents), which has not seen the implementation reasoning. Give it only the feature request, the approved design, the diff and the checks below. Ask it to verify and report pass, fail or not verified, with evidence, for each:
+Launch the `qa-verifier` agent (see Agents), which has not seen the implementation reasoning. Give it only the feature request, the approved design, the diff and the checks below. Ask it first to confirm what it is looking at: the branch is the proposal's **Branch**, and the diff starts at the proposal's **Base** commit. When it does not, its report opens with the commits in between, because a `path:line` in the proposal may then point at other code. Then ask it to verify and report pass, fail or not verified, with evidence, for each:
 
 1. Existing behavior still works (regression): run the existing test suites for affected modules and services.
 2. The new feature path is covered by tests that actually exercise it.
@@ -194,6 +195,7 @@ End with a short report:
 - Validation evidence: commands run, test counts, pass/fail results, whether the agents ran by name or through the fallback, and what the nothing-changed check found
 - QA findings and how each was resolved
 - Anything deferred or still open
+- Delivery state: the last state you checked where the change lands, and the command that showed it. The states in order: written, committed, pushed, PR open, CI green, merged. Name the last one checked, never a later one; a success message from one step is not the state of the next
 - Size (SC-9): production, test and doc lines changed, and open items before and after
 
 The PR description carries a **Verified** section with this evidence: test commands and counts, plus any diff, sync or manual check run. A claim with no recorded check counts as unverified.
