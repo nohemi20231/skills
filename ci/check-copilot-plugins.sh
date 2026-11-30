@@ -14,12 +14,16 @@
 #   - The marketplace lists the plugin once, with the folder as its source and
 #     the same description as the manifest.
 # The marketplace lists nothing that is not a skill here.
+#
+# .claude-plugin/marketplace.json is an exact copy of that file. Claude Code
+# reads a marketplace only from there and installs the same plugins from it.
 set -uo pipefail
 
 command -v jq >/dev/null || { echo "error: jq is required" >&2; exit 2; }
 
 repo="$(cd "${1:-$(dirname "$0")/..}" && pwd)" || exit 2
 marketplace="$repo/.github/plugin/marketplace.json"
+claude_marketplace="$repo/.claude-plugin/marketplace.json"
 kebab_case='^[a-z0-9]+(-[a-z0-9]+)*$'
 name_rule="kebab-case (lowercase letters, numbers, hyphens), at most 64 characters"
 errors=0
@@ -101,6 +105,15 @@ check_marketplace_lists_only_skills() {
   done < <(jq -r '.plugins[].name' "$marketplace")
 }
 
+check_claude_marketplace_copy() {
+  if [[ ! -f "$claude_marketplace" ]]; then
+    fail ".claude-plugin/marketplace.json is missing: copy .github/plugin/marketplace.json there"
+    return
+  fi
+  cmp -s "$marketplace" "$claude_marketplace" \
+    || fail ".claude-plugin/marketplace.json must be an exact copy of .github/plugin/marketplace.json"
+}
+
 [[ -f "$marketplace" ]] || die ".github/plugin/marketplace.json is missing"
 marketplace_has_required_fields || die ".github/plugin/marketplace.json needs name, owner.name and plugins"
 is_plugin_name "$(jq -r '.name' "$marketplace")" || fail "marketplace.json \"name\" is $name_rule"
@@ -111,9 +124,10 @@ while IFS= read -r skill; do skills+=("$skill"); done < <(skill_names)
 
 for skill in "${skills[@]}"; do check_skill "$skill"; done
 check_marketplace_lists_only_skills
+check_claude_marketplace_copy
 
 if [[ "$errors" -gt 0 ]]; then
-  echo "$errors problem(s): see \"GitHub Copilot CLI plugins\" in README.md" >&2
+  echo "$errors problem(s): see \"GitHub Copilot CLI plugins\" and \"Claude Code plugins\" in README.md" >&2
   exit 1
 fi
-echo "ok: ${#skills[@]} skill(s) packaged as Copilot CLI plugins: ${skills[*]}"
+echo "ok: ${#skills[@]} skill(s) packaged as Copilot CLI and Claude Code plugins: ${skills[*]}"

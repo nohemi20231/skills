@@ -12,17 +12,21 @@ write_manifest() {
   echo "$json" > "$repo/$skill/plugin.json"
 }
 
+# Changes the marketplace file and keeps the Claude Code copy in step, so a
+# case fails for its own reason and not for a stale copy.
 edit_marketplace() {
   local file="$1/.github/plugin/marketplace.json" jq_filter="$2"
-  jq "$jq_filter" "$file" > "$file.new" && mv "$file.new" "$file"
+  jq "$jq_filter" "$file" > "$file.new" && mv "$file.new" "$file" \
+    && cp "$file" "$1/.claude-plugin/marketplace.json"
 }
 
 # A repo with two skills, each a valid plugin listed in the marketplace, and
 # one folder that is not a skill. The two sources show both accepted spellings.
+# The Claude Code marketplace file is a copy of the Copilot one.
 new_repo() {
   local repo
   repo="$(mktemp -d "${TMPDIR:-/tmp}/copilot-plugins-test.XXXXXX")" || return 1
-  mkdir -p "$repo/.github/plugin" "$repo/alpha" "$repo/beta" "$repo/docs"
+  mkdir -p "$repo/.github/plugin" "$repo/.claude-plugin" "$repo/alpha" "$repo/beta" "$repo/docs"
   touch "$repo/alpha/SKILL.md" "$repo/beta/SKILL.md"
   write_manifest "$repo" alpha '{"name": "alpha", "description": "Does alpha."}'
   write_manifest "$repo" beta '{"name": "beta", "description": "Does beta."}'
@@ -36,6 +40,7 @@ new_repo() {
   ]
 }
 JSON
+  cp "$repo/.github/plugin/marketplace.json" "$repo/.claude-plugin/marketplace.json"
   echo "$repo"
 }
 
@@ -127,6 +132,13 @@ marketplace_without_owner() { edit_marketplace "$1" 'del(.owner)'; }
 
 marketplace_name_with_spaces() { edit_marketplace "$1" '.name = "My Skills"'; }
 
+no_claude_marketplace() { rm "$1/.claude-plugin/marketplace.json"; }
+
+# A skill was added to the Copilot file and the copy was not refreshed.
+claude_marketplace_out_of_date() {
+  jq '.plugins |= .[:1]' "$1/.github/plugin/marketplace.json" > "$1/.claude-plugin/marketplace.json"
+}
+
 no_skills() { rm "$1/alpha/SKILL.md" "$1/beta/SKILL.md"; }
 
 check_passes "every skill is a listed plugin; other folders are ignored" unchanged
@@ -166,6 +178,10 @@ check_fails "marketplace without an owner" marketplace_without_owner \
   'marketplace.json needs name, owner.name and plugins'
 check_fails "marketplace name is not kebab-case" marketplace_name_with_spaces \
   'marketplace.json "name" is kebab-case'
+check_fails "no Claude Code copy of the marketplace" no_claude_marketplace \
+  '.claude-plugin/marketplace.json is missing'
+check_fails "Claude Code copy differs from the marketplace" claude_marketplace_out_of_date \
+  '.claude-plugin/marketplace.json must be an exact copy of .github/plugin/marketplace.json'
 check_fails "repo without skills" no_skills \
   'no skills found'
 

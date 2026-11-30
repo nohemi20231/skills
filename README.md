@@ -10,20 +10,21 @@ Agent skills for Claude Code and GitHub Copilot, one folder per skill, each with
 ## Layout
 
 ```
-research-approve-build-verify/   one folder per skill, each with a SKILL.md
-pr-design-map/                   and a plugin.json, its GitHub Copilot CLI plugin manifest
+research-approve-build-verify/   one folder per skill, each with a SKILL.md and a plugin.json,
+pr-design-map/                   its plugin manifest for the GitHub Copilot CLI and Claude Code
 CHANGELOG.md                     what changed in each version
 sync/                            tooling that delivers skills to app repos
   targets.yml                    which app repos get which skills
   scripts/                       sync script and target parser
   tests/                         tests for both
-ci/                              check that every skill is a Copilot CLI plugin, and its tests
+ci/                              check that every skill is a plugin for both tools, and its tests
 fakeTestAll/                     sample screenshots of both pr-design-map designs, from a fake app with two mocked PRs
 .github/plugin/marketplace.json  Copilot CLI marketplace: one plugin per skill
+.claude-plugin/marketplace.json  Claude Code marketplace: an exact copy of the Copilot one
 .github/workflows/               sync and test workflows (GitHub requires this path)
 ```
 
-Any top-level folder with a `SKILL.md` is a skill. Add a skill by adding a folder next to the existing ones, with a `plugin.json` and an entry in `.github/plugin/marketplace.json` (see [GitHub Copilot CLI plugins](#github-copilot-cli-plugins)); the tests fail until both are there.
+Any top-level folder with a `SKILL.md` is a skill. Add a skill by adding a folder next to the existing ones, with a `plugin.json` and an entry in `.github/plugin/marketplace.json`, then copy that file to `.claude-plugin/marketplace.json` (see [GitHub Copilot CLI plugins](#github-copilot-cli-plugins) and [Claude Code plugins](#claude-code-plugins)); the tests fail until all three are there.
 
 A skill that launches subagents keeps their definitions in `<skill>/agents/<name>.agent.md`: a `name`, a `description` and a `tools` list in the frontmatter, the agent's prompt below it. Claude Code and the Copilot CLI load a project's agents from its `.claude/agents/`, and a synced or linked skill folder is not on that path. So when the skill runs, it copies the definitions the session does not already offer into the project's `.claude/agents/` (see "Agents" in its `SKILL.md`). Edit the definitions here, never the copies.
 
@@ -51,7 +52,7 @@ The whole repo has one version, `MAJOR.MINOR.PATCH`:
 - **PATCH**: wording fixes and clarifications that don't change behavior, and fixes to the sync tooling.
 
 1. Every PR that changes a skill folder or `sync/` adds a line under `## Unreleased` in [`CHANGELOG.md`](CHANGELOG.md). The **Changelog** check, a few lines in `.github/workflows/changelog.yml`, fails the PR when `CHANGELOG.md` is not among its changed files; it does not read the line. For a change that needs no line, add the `skip-changelog` label. Tests run on every PR.
-2. To release, a PR moves those lines under a new `## X.Y.Z - <title> (<date>)` heading. Merge it.
+2. To release, a PR moves those lines under a new `## X.Y.Z - <title> (<date>)` heading and sets `"version"` to `X.Y.Z` in every `<skill>/plugin.json`. Merge it.
 3. Tag the merge commit and publish the release:
    ```bash
    git tag vX.Y.Z && git push origin vX.Y.Z
@@ -135,6 +136,24 @@ copilot plugin marketplace remove skills --force
 - **Next to the sync.** The sync copies `plugin.json` into app repos with the rest of the skill folder. In a repo that has the synced copy, Copilot uses that copy and ignores the plugin's.
 - **Checked on every PR.** `ci/check-copilot-plugins.sh` fails when a skill has no manifest, names or descriptions disagree, or the marketplace lists something that is not a skill.
 - **`pr-design-map` in Copilot** builds the page (`out/index.html`); publishing it as an artifact is a Claude step.
+
+## Claude Code plugins
+
+Each skill is a plugin for Claude Code too, from the same `plugin.json`. In a terminal, with `OWNER` replaced by the GitHub account this repo lives under:
+
+```bash
+claude plugin marketplace add OWNER/skills
+claude plugin install pr-design-map@skills
+claude plugin install research-approve-build-verify@skills
+```
+
+`claude plugin details pr-design-map@skills` lists what an installed plugin offers.
+
+- **A copy of the marketplace file.** Claude Code reads a marketplace only from `.claude-plugin/marketplace.json`, so that file is an exact copy of `.github/plugin/marketplace.json`. After changing the Copilot file, run `cp .github/plugin/marketplace.json .claude-plugin/marketplace.json`. `ci/check-copilot-plugins.sh` fails when the copy is missing or differs.
+- **Root `SKILL.md`.** Claude Code loads a plugin's root `SKILL.md` as its one skill, and lists the `agents/*.agent.md` files as the plugin's agents (`qa-verifier.agent`, `read-only-analyst.agent`).
+- **Version.** Claude Code stores an installed plugin under the `version` in its `plugin.json`, and under the commit when there is none. Every `plugin.json` carries the repo's version, and the release PR sets the new number (see [Releasing a change](#releasing-a-change)).
+- **One copy per computer.** A skill that is linked into `~/.claude/skills/` and also installed as a plugin is offered twice. Use the link or the plugin, not both.
+- **Tried from a local clone only.** Adding the marketplace, installing both plugins and `claude plugin details` were run against a local copy of this repo, with Claude Code's config in a temporary folder. The `OWNER/skills` form and a session that uses the installed skills have not been tried.
 
 ## Development
 
