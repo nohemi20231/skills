@@ -5,7 +5,8 @@
 # branch. Run it by hand from the Actions tab to sync without a release.
 #
 # Fields:
-#   repo      required. owner/name
+#   repo      required. owner/name, or the name alone for a repo of this
+#             repo's owner (the workflow fills the owner in).
 #   branches  optional. Base branches to open PRs against. Default: the repo's
 #             default branch. Leave release branches out unless they should
 #             change tooling mid-release.
@@ -23,4 +24,6 @@
 #     - repo: my-org/billing-service
 #       skills: [research-approve-build-verify]
 
-targets: []
+targets:
+  - repo: list-assistant
+    skills: [pr-design-map, research-approve-build-verify]

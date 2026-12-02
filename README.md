@@ -72,6 +72,7 @@ To sync without a release, run **Sync skills** from the Actions tab.
        branches: [main]          # optional, default: the repo's default branch
        skills: all               # optional, or a list of skill folder names
    ```
+   A repo that belongs to this repo's owner can be listed by name alone (`repo: orders-service`); the workflow fills in the owner.
 
 ### One-time setup
 

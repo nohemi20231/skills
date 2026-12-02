@@ -14,13 +14,20 @@ else
   json="$(yq '.' "$file")"
 fi
 
-jq -c '
+# A repo named without an owner belongs to this repo's owner, which Actions
+# provides as GITHUB_REPOSITORY_OWNER.
+jq -c --arg owner "${GITHUB_REPOSITORY_OWNER:-}" '
   [ (.targets // [])[] as $t
-    | if ($t.repo | type) != "string" or ($t.repo | test("^[^/]+/[^/]+$") | not)
-      then error("each target needs repo: owner/name, got: \($t | tojson)")
-      else . end
+    | ( if ($t.repo | type) != "string"
+        then error("each target needs repo: owner/name or name, got: \($t | tojson)")
+        elif ($t.repo | test("^[^/]+/[^/]+$")) then $t.repo
+        elif ($t.repo | test("^[^/]+$")) and $owner != "" then "\($owner)/\($t.repo)"
+        elif ($t.repo | test("^[^/]+$"))
+        then error("target \($t.repo) names no owner and GITHUB_REPOSITORY_OWNER is not set")
+        else error("each target needs repo: owner/name or name, got: \($t | tojson)")
+        end ) as $repo
     | ($t.branches // [""])[] as $branch
-    | { repo: $t.repo,
+    | { repo: $repo,
         branch: $branch,
         skills: (if ($t.skills | type) == "array" then ($t.skills | join(",")) else ($t.skills // "all") end),
         dest: ($t.dest // ".claude/skills") } ]
