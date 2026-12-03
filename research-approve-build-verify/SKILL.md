@@ -153,9 +153,9 @@ Before showing it, run the `gatekeeper` (Job 4, scope check) on the proposal fil
 
 ## Phase 3: Implement with TDD
 
-After approval, build in red-green-refactor cycles, one row of the approved test plan per cycle (the `test-driven-development` skill, when installed; the steps below are the rule either way). Never write several tests ahead of the code, and never write code for a row before its test has failed.
+After approval, build in red-green-refactor cycles, one row of the approved test plan per cycle (the `tdd` skill, when installed; the steps below are the rule either way). Never write several tests ahead of the code, and never write code for a row before its test has failed.
 
-1. **Red.** Write one test for the next row. When it names a type, method, field or constant that does not exist yet, add a stub so it compiles: signatures only, with bodies that return a neutral value (an empty collection, `Optional.empty()`, zero, a no-op), never `null` and never a throw. Run the test and confirm it fails on its assertion, not on a compile error or an exception. Commit the test with its stub as `test(<module>): ...`, so the red step is on record.
+1. **Red.** Write one test for the next row. When it names a type, method, field or constant that does not exist yet, add a stub so it compiles: a signature with the default body a Java IDE generates (`return null;` for an object, `return 0;` or `return false;` for a primitive, an empty body for `void`); replace a generated throw or `TODO()`. No line before the assertion calls a method on a stub's return value (a stubbed builder in Arrange, `find(id).total()` in Act); Arrange builds new types with their constructors. Assert on the returned object itself (`assertThat(result).isEqualTo(...)`, or `extracting(...)` or `returns(...)` for a field; not `satisfies` or `matches` with a lambda that reads the result), so a `null` fails on the assertion and not with a `NullPointerException`. For a `void` stub, assert on what a recording fake captured or on the state the call should change. A primitive stub already returns `0` or `false`, so a test that expects that value passes at once: take a row that expects another value first. A later row that expects the default may pass on its first run; show that it can fail (`tdd`, "Pinning code that already works", step 3). Run the test and confirm it fails on its assertion, not on a compile error or an exception. Commit the test with its stub as `test(<module>): ...`, so the red step is on record.
 2. **Green.** Write the least production code that makes that test pass, following the conventions the mapper found. Run the test, then the module's suite. Commit as `feat(<module>): ...` or `fix(<module>): ...`.
 3. **Refactor.** With the suite green, clean what the cycle touched: names; extract a shared step before making its third copy; write a repeated value or constructor call once (constant or factory); give a group of parameters that always travel together its own small type; split a class whose imports show it knows too much. Re-run the suite; commit as `refactor(<module>): ...` when anything changed.
 4. **Next row**, back to Red.
@@ -179,7 +179,7 @@ Launch the `qa-verifier` agent (see Agents), which has not seen the implementati
 5. The implementation matches the approved architecture diagram.
 6. The proposal's "Lessons used" list was followed.
 7. Tests use an injected clock, no sleeps and no test-only overloads; no value, call or step is copied three times. Every new or changed test follows the project's test-style rules (in `CLAUDE.md` or equivalent), when it has them.
-8. Red came first: every `feat`/`fix` commit is preceded by a `test` commit; at that `test` commit the new test compiles and fails on its assertion, and the commit's production lines are stub signatures and neutral returns only. Check at least three cycles, each in a temporary copy of its `test` commit.
+8. Red came first: every `feat`/`fix` commit is preceded by a `test` commit; at that `test` commit the new test compiles and the runner reports a failure (`AssertionError`), not an error, and the commit's production lines are stub signatures, field or constant declarations, and default returns (`return null;`, `return 0;`, `return false;`, an empty `void` body) only. Check at least three cycles, each in a temporary copy of its `test` commit. Stubs are gone: across every `test` commit, not only the sampled ones, `git diff <base>..HEAD` (with `<base>` from the proposal's Base line) adds no `return null;`, and no stub method still has its `test` commit's body at HEAD.
 
 The QA agent reports findings only; it does not fix them. A check that comes back not verified is not a pass: it goes in the Phase 6 report as still open.
 
@@ -203,7 +203,7 @@ The PR description carries a **Verified** section with this evidence: test comma
 The PR description also carries one line that names every skill loaded for the slice. A grader reads it from the PR, so it works for a build whose session logs are not on the grader's machine:
 
 ```
-Skills loaded: research-approve-build-verify, clean-code, test-driven-development
+Skills loaded: research-approve-build-verify, clean-code, tdd
 ```
 
 - List each skill once, in the order first loaded: the ones this session loaded and the ones an agent's report says it loaded. Start the list at the first load and keep it through the slice; a summarized context can drop it.
