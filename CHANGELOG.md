@@ -4,6 +4,10 @@ Versions are git tags `vX.Y.Z` on `main`; pushing a tag also runs the **Sync ski
 How to pick the number and cut a release: "Releasing a change" in the [README](README.md#releasing-a-change).
 
 ## Unreleased
+- `research-approve-build-verify`: every PR gets a design map, one-line fixes and docs-only PRs included, matching the `pr-design-map` trigger and `design-rulebook` SC-6; the full process adds the ADR and the contract logs.
+- `research-approve-build-verify`: the red step fails on its assertion, not on a compile error: a new type, method, field or constant gets a stub in the `test` commit with the default body a Java IDE generates (`return null;`, `return 0;`, `return false;`, an empty `void` body; never a throw). QA check 8 checks both at that commit, and that no stub body is left at the PR head. The test asserts on the returned object, never on a field read from it first, so a `null` fails on the assertion; a primitive stub's first test expects a value other than the default.
+- `research-approve-build-verify`: the build step and the example report name the `tdd` skill, not the third-party `test-driven-development`.
+- `research-approve-build-verify`: a refactor the ask needs first is its own slice, one PR per item of its proposal, before the feature slice. It pins behavior with characterization tests first, and QA checks the pin commit comes before the refactor commits; other clean-up of code the slice touches stays in the slice. The example proposal uses a handler-map entry and a method on the status instead of a branch.
 - `research-approve-build-verify`: the PR description carries a `Skills loaded:` line that names every skill loaded for the slice, so a grader can read it from the PR.
 - Sync setup: the GitHub App's client ID now goes in the `SKILLS_SYNC_CLIENT_ID` variable, replacing the app ID in `SKILLS_SYNC_APP_ID`. Nothing was configured under the old name.
 - CI: every workflow action runs on Node 24 (`actions/checkout` v7, `actions/create-github-app-token` v3, `peter-evans/create-pull-request` v8).

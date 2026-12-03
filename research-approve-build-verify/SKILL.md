@@ -7,9 +7,9 @@ description: Use when adding a feature to an existing app or service: parallel r
 
 A workflow for adding a feature to a codebase that already works and must keep working. No single agent both builds and grades the work, and no code is written until the user approves the design.
 
-Skip this workflow for one-line fixes, config tweaks or small isolated changes; use a single agent with TDD instead. Use it when the feature touches several files, modules or services. Docs-only PRs skip the workflow but not the check: before merge, one fresh `read-only-analyst` (see Agents) compares every claim in the docs with the code, and the author never merges its own unchecked docs PR.
+Skip this workflow for one-line fixes, config tweaks or small isolated changes; use a single agent with TDD instead. Use it when the feature touches several files, modules or services. Docs-only PRs skip the workflow but not the check: before merge, one fresh `read-only-analyst` (see Agents) compares every claim in the docs with the code, and the author never merges its own unchecked docs PR. Every PR, these included, gets its design map (`pr-design-map`).
 
-Prefer small slices. When a proposal touches several modules or would add thousands of lines, propose splitting it into PRs that each deliver one behavior.
+Prefer small slices. When a proposal touches several modules or would add thousands of lines, propose splitting it into PRs that each deliver one behavior. When research shows the ask needs a refactor first (the check in the `refactor-proposal` skill), that refactor is its own slice, one PR per item in its "What changes" list, before the feature slice. A refactor slice pins behavior first: the validation table (`refactor-proposal`, "Automate the validation") is committed as `test(<module>): pin ...`, and each pinned test is shown able to fail (`tdd`, "Pinning code that already works"). Then come `refactor(<module>): ...` commits with the suite green. In place of QA check 8, QA checks that the pin commit comes before the first `refactor` commit and that no pinned expected value changes after it.
 
 ## Phase 0: Sync (two minutes, every session)
 
@@ -25,7 +25,7 @@ The SC ids come from the `design-rulebook` skill. When it is installed, its text
 
 - **SC-1 Source or park.** An item enters scope only with a source: the user's words, a cited production failure that would hit this deployment, or a cited law, carrier or platform rule that applies to it. A cited page counts as a source only when it was fetched and read; a search-result snippet or memory does not. Anything else is one line in `docs/parked.md`.
 - **SC-4 Slice cap.** One PR, about 500 changed production lines (tests excluded), at most 5 technical defaults. Over the cap, cut to the part the user can use and park the rest; the cut is not a question.
-- **SC-6 Process fits risk.** Default is the light loop: research, a one-screen proposal, the scope check, TDD, one QA pass, a PR. Full process (ADR, contract logs, design map) only for a new module or service, a change to a contract between modules, or a new outside service.
+- **SC-6 Process fits risk.** Default is the light loop: research, a one-screen proposal, the scope check, TDD, one QA pass, a PR with its design map. Full process (ADR, contract logs) only for a new module or service, a change to a contract between modules, or a new outside service.
 - **SC-7 Ask-list.** Ask the user only about money (a new paid service, or more than $5/month added), anything hard to undo (deleting data, registrations, external accounts), a request that would exceed twice the slice cap, or behaviour that notifies the user more often or changes what happens to their data.
 - **SC-9 Size.** Each PR reports production, test and doc lines and open items. Flag docs growing faster than code, or open items rising three PRs in a row.
 
@@ -124,14 +124,14 @@ A proposal for a small slice looks like this (headings and order fixed, content 
 
 ### Change, file by file
 - src/orders/OrderController.java:88  add POST /orders/{id}/cancel, delegates to service
-- src/orders/OrderService.java:140    add cancel(id): rejects unless status is NEW or CONFIRMED
+- src/orders/OrderService.java:140    add cancel(id): rejects unless `status.isCancellable()` (a method on each `OrderStatus` constant)
 - src/orders/OrderStatus.java:12      add CANCELLED
 - V12__order_cancelled.sql            new status value, no column change
 
 User-facing text: "Order {id} can no longer be cancelled because it has shipped."
 
 ### Risks
-- BillingService reads OrderStatus (BillingService.java:57): CANCELLED is ignored there today -> add an explicit branch and a test.
+- BillingService reads OrderStatus (BillingService.java:57): CANCELLED has no entry in its status handler map today -> add the entry and a test.
 
 ### Test plan
 New: cancel NEW order succeeds; cancel SHIPPED order returns 409 with the text above; event emitted once.
@@ -153,16 +153,16 @@ Before showing it, run the `gatekeeper` (Job 4, scope check) on the proposal fil
 
 ## Phase 3: Implement with TDD
 
-After approval, build in red-green-refactor cycles, one row of the approved test plan per cycle (the `test-driven-development` skill, when installed; the steps below are the rule either way). Never write several tests ahead of the code, and never write code for a row before its test has failed.
+After approval, build in red-green-refactor cycles, one row of the approved test plan per cycle (the `tdd` skill, when installed; the steps below are the rule either way). Never write several tests ahead of the code, and never write code for a row before its test has failed.
 
-1. **Red.** Write one test for the next row. Run it and confirm it fails for the expected reason (for a new class: compile error, then an empty stub, then the assertion failure). Commit it alone as `test(<module>): ...`, so the red step is on record.
+1. **Red.** Write one test for the next row. When it names a type, method, field or constant that does not exist yet, add a stub so it compiles: a signature with the default body a Java IDE generates (`return null;` for an object, `return 0;` or `return false;` for a primitive, an empty body for `void`); replace a generated throw or `TODO()`. No line before the assertion calls a method on a stub's return value (a stubbed builder in Arrange, `find(id).total()` in Act); Arrange builds new types with their constructors. Assert on the returned object itself (`assertThat(result).isEqualTo(...)`, or `extracting(...)` or `returns(...)` for a field; not `satisfies` or `matches` with a lambda that reads the result), so a `null` fails on the assertion and not with a `NullPointerException`. For a `void` stub, assert on what a recording fake captured or on the state the call should change. A primitive stub already returns `0` or `false`, so a test that expects that value passes at once: take a row that expects another value first. A later row that expects the default may pass on its first run; show that it can fail (`tdd`, "Pinning code that already works", step 3). Run the test and confirm it fails on its assertion, not on a compile error or an exception. Commit the test with its stub as `test(<module>): ...`, so the red step is on record.
 2. **Green.** Write the least production code that makes that test pass, following the conventions the mapper found. Run the test, then the module's suite. Commit as `feat(<module>): ...` or `fix(<module>): ...`.
 3. **Refactor.** With the suite green, clean what the cycle touched: names; extract a shared step before making its third copy; write a repeated value or constructor call once (constant or factory); give a group of parameters that always travel together its own small type; split a class whose imports show it knows too much. Re-run the suite; commit as `refactor(<module>): ...` when anything changed.
 4. **Next row**, back to Red.
 
 Tests never depend on real time: inject the clock, await instead of sleeping, and add no test-only overloads to production code.
 
-When every row is green: run the full test suite, run the step 3 checklist (or the project's clean-code skill, when one is installed) over every file the slice touched (inside the slice, so the PR carries its own clean-up; a separate clean-code audit after the PR means a second PR and a second design map for the same change), and update docs, API specs (e.g. OpenAPI) and the manual test matrix.
+When every row is green: run the full test suite, run the step 3 checklist (or the project's clean-code skill, when one is installed) over the code the slice touched (inside the slice, so the PR carries its own clean-up; a separate clean-code audit after the PR means a second PR and a second design map for the same change), and update docs, API specs (e.g. OpenAPI) and the manual test matrix.
 
 A QA fix follows the same cycle: a failing test that reproduces the finding, then the fix, one finding per commit, named after it.
 
@@ -179,7 +179,7 @@ Launch the `qa-verifier` agent (see Agents), which has not seen the implementati
 5. The implementation matches the approved architecture diagram.
 6. The proposal's "Lessons used" list was followed.
 7. Tests use an injected clock, no sleeps and no test-only overloads; no value, call or step is copied three times. Every new or changed test follows the project's test-style rules (in `CLAUDE.md` or equivalent), when it has them.
-8. Red came first: every `feat`/`fix` commit is preceded by a `test` commit, and the new test fails when run at that `test` commit. Check at least three cycles, each in a temporary copy of its `test` commit.
+8. Red came first: every `feat`/`fix` commit is preceded by a `test` commit; at that `test` commit the new test compiles and the runner reports a failure (`AssertionError`), not an error, and the commit's production lines are stub signatures, field or constant declarations, and default returns (`return null;`, `return 0;`, `return false;`, an empty `void` body) only. Check at least three cycles, each in a temporary copy of its `test` commit. Stubs are gone: across every `test` commit, not only the sampled ones, `git diff <base>..HEAD` (with `<base>` from the proposal's Base line) adds no `return null;`, and no stub method still has its `test` commit's body at HEAD.
 
 The QA agent reports findings only; it does not fix them. A check that comes back not verified is not a pass: it goes in the Phase 6 report as still open.
 
@@ -203,7 +203,7 @@ The PR description carries a **Verified** section with this evidence: test comma
 The PR description also carries one line that names every skill loaded for the slice. A grader reads it from the PR, so it works for a build whose session logs are not on the grader's machine:
 
 ```
-Skills loaded: research-approve-build-verify, clean-code, test-driven-development
+Skills loaded: research-approve-build-verify, clean-code, tdd
 ```
 
 - List each skill once, in the order first loaded: the ones this session loaded and the ones an agent's report says it loaded. Start the list at the first load and keep it through the slice; a summarized context can drop it.
@@ -211,7 +211,7 @@ Skills loaded: research-approve-build-verify, clean-code, test-driven-developmen
 - Only skills that were loaded, never ones that would have applied. With none, write `Skills loaded: none`.
 - Keep it one line that starts with `Skills loaded:`, and update it when a later commit on the PR loads another skill.
 
-Then one PR per slice, with one line in the change log. A design map (`pr-design-map`, when that skill is installed; otherwise the architecture diagram from the approved proposal goes in the PR description) only when the slice uses the full process (`design-rulebook` SC-6: a new module or service, a contract between modules, a new outside service). Small behavior-preserving refactors that fall out of the review go in the same PR when the same suite guards them; a separate PR only when a contract changes.
+Then one PR per slice, with one line in the change log and a design map (`pr-design-map`, when that skill is installed; otherwise the architecture diagram from the approved proposal goes in the PR description). Clean-up of code the slice touches, including what falls out of the review, stays in this PR when the same suite guards it; any other refactor is its own slice (see the top of this skill).
 
 ## Rules throughout
 
