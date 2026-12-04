@@ -4,6 +4,7 @@ Versions are git tags `vX.Y.Z` on `main`; pushing a tag also runs the **Sync ski
 How to pick the number and cut a release: "Releasing a change" in the [README](README.md#releasing-a-change).
 
 ## Unreleased
+- `research-approve-build-verify`: in the red step, the test asserts on one field at most through `extracting` or `returns`, never `extracting` with several functions, and never unboxes a stub's return value, because both throw a `NullPointerException` on a `null` instead of failing the assertion.
 - `research-approve-build-verify`: every PR gets a design map, one-line fixes and docs-only PRs included, matching the `pr-design-map` trigger and `design-rulebook` SC-6; the full process adds the ADR and the contract logs.
 - `research-approve-build-verify`: the red step fails on its assertion, not on a compile error: a new type, method, field or constant gets a stub in the `test` commit with the default body a Java IDE generates (`return null;`, `return 0;`, `return false;`, an empty `void` body; never a throw). QA check 8 checks both at that commit, and that no stub body is left at the PR head. The test asserts on the returned object, never on a field read from it first, so a `null` fails on the assertion; a primitive stub's first test expects a value other than the default.
 - `research-approve-build-verify`: the build step and the example report name the `tdd` skill, not the third-party `test-driven-development`.
