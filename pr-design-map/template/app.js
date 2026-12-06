@@ -132,10 +132,11 @@
   /* ---------- SVG helpers ---------- */
   const NS = 'http://www.w3.org/2000/svg';
   const sv = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs || {}) if (attrs[k] != null) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
-  function svgRoot() { const s = sv('svg'); const d = sv('defs'); d.innerHTML = Object.entries(COLORS).map(([k, v]) => `<marker id="arr-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${v}"/></marker>`).join(''); s.append(d); return s; }
+  function svgRoot(head = 7) { const s = sv('svg'); const d = sv('defs'); d.innerHTML = Object.entries(COLORS).map(([k, v]) => `<marker id="arr-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="${head}" markerHeight="${head}" orient="auto"><path d="M0,1.5 L10,5 L0,8.5 z" fill="${v}"/></marker>`).join(''); s.append(d); return s; }
   /* viewBox fitted to what was drawn (y0..y1), so a figure carries no empty bands; aspect-ratio keeps the height in step when max-width shrinks it.
      The figure may shrink a wide diagram to 87.5% at most (16px text stays at 14px); past that it scrolls. */
   function fit(svg, w, y0, y1) { const hgt = Math.round(y1 - y0); svg.setAttribute('viewBox', `0 ${Math.round(y0)} ${w} ${hgt}`); svg.setAttribute('width', w); svg.setAttribute('height', hgt); svg.style.aspectRatio = `${w} / ${hgt}`; svg.style.minWidth = `${Math.round(w * 0.875)}px`; }
+  const LINE = 2;   // px, every arrow in every diagram; an arrow head is seven times that long, five times in a flow map
   const markerFor = c => `url(#arr-${Object.keys(COLORS).find(k => COLORS[k] === c) || 'gray'})`;
   /* an arrow label over a halo: a copy stroked in the tile colour drawn first, the text on top. (One stroked text with paint-order lets
      each glyph's stroke cover its neighbour's fill in some renderers, which breaks the letters.) */
@@ -143,52 +144,12 @@
     const a = { x, y, 'text-anchor': anchor || 'middle' };
     svg.append(sv('text', { ...a, class: `halo ${cls || 'arrow'}`, 'aria-hidden': 'true' }, text), sv('text', { ...a, class: cls || 'arrow' }, text));
   }
+  /* a box: the tile colour inside and a thin border in the box's own colour */
+  function frame(svg, x, y, w, hgt, col) { svg.append(sv('rect', { x, y, width: w, height: hgt, rx: 6, class: 'box', stroke: col })); }
   function box(svg, x, y, w, hgt, title, sub, col) {
-    svg.append(sv('rect', { x, y, width: w, height: hgt, rx: 12, class: 'box', stroke: col }));
+    frame(svg, x, y, w, hgt, col);
     svg.append(sv('text', { x: x + w / 2, y: y + (sub ? hgt / 2 - 6 : hgt / 2 + 8), 'text-anchor': 'middle', class: 'title' }, title));
     if (sub) svg.append(sv('text', { x: x + w / 2, y: y + hgt / 2 + 20, 'text-anchor': 'middle', class: 'sub' }, sub));
-  }
-
-  /* boxes in a row with labelled arrows; used by modules and lifecycle diagrams */
-  function boxesDiagram(nodes, edges) {
-    const W = 210, H = 84, GAP = 100, perRow = Math.min(nodes.length, 4);   // four boxes fit the 1196px figure unscaled
-    const rows = Math.ceil(nodes.length / perRow), ROWH = 230;
-    const width = perRow * W + (perRow - 1) * GAP + 40;
-    const svg = svgRoot();
-    const pos = {};
-    let top = 90, bottom = 90 + (rows - 1) * ROWH + H;   // drawn extent; arcs and labels push it out
-    nodes.forEach((n, i) => { const r = Math.floor(i / perRow), c = i % perRow; const x = 20 + c * (W + GAP), y = 90 + r * ROWH; pos[n.name] = { x, y, i, row: r, col: color(n.color, i) }; box(svg, x, y, W, H, n.name, n.sub, pos[n.name].col); });
-    const used = {};
-    (edges || []).forEach(e => {
-      const a = pos[e.from], b = pos[e.to]; if (!a || !b) return;
-      const col = a.col, key = a.i < b.i ? `${a.i}-${b.i}` : `${b.i}-${a.i}`; used[key] = (used[key] || 0) + 1;
-      const forward = a.i < b.i, sameRow = a.row === b.row, adjacent = sameRow && Math.abs(a.i - b.i) === 1;
-      let d, lx, ly, anchor;
-      if (adjacent) {
-        // straight line between neighbours: forward above the middle, back below; label on the far side of the line
-        const y = a.y + H / 2 + (forward ? -12 : 12); const x1 = forward ? a.x + W : a.x, x2 = forward ? b.x : b.x + W;
-        d = `M${x1},${y} L${x2},${y}`; lx = (x1 + x2) / 2; ly = y + (forward ? -10 : 24);
-      } else if (a === b) {
-        // self-loop on the top-left corner, label above it
-        d = `M${a.x + 20},${a.y} C${a.x + 20},${a.y - 60} ${a.x + 80},${a.y - 60} ${a.x + 80},${a.y}`; lx = a.x; ly = a.y - 68; anchor = 'start'; top = Math.min(top, ly - 20);
-      } else if (!sameRow) {
-        // between rows: an S-curve from the bottom of the upper box to the top of the lower one;
-        // the label sits above the flat middle of the S, or right of the line when it is nearly vertical
-        const down = a.row < b.row; const ya = down ? a.y + H : a.y, yb = down ? b.y : b.y + H; const x1 = a.x + W / 2, x2 = b.x + W / 2, ym = (ya + yb) / 2;
-        d = `M${x1},${ya} C${x1},${ym} ${x2},${ym} ${x2},${yb}`;
-        if (Math.abs(x1 - x2) < 80) { lx = Math.max(x1, x2) + 12; ly = ym + 6; anchor = 'start'; } else { lx = (x1 + x2) / 2; ly = ym - 10; }
-      } else {
-        // skip arc over the boxes in between, leaving right of centre (so a self-loop never crosses it); label clear of the apex
-        const up = forward; const y0 = up ? a.y : a.y + H; const lift = (up ? -1 : 1) * (40 + 22 * used[key]); const apex = y0 + lift * 0.75;
-        const x1 = a.x + W / 2 + (forward ? 30 : -30), x2 = b.x + W / 2 + (forward ? -30 : 30);
-        d = `M${x1},${y0} C${x1},${y0 + lift} ${x2},${y0 + lift} ${x2},${up ? b.y : b.y + H}`; lx = (x1 + x2) / 2;
-        if (up) { ly = apex - 10; top = Math.min(top, ly - 20); } else { ly = apex + 24; bottom = Math.max(bottom, ly + 8); }
-      }
-      svg.append(sv('path', { d, fill: 'none', stroke: col, 'stroke-width': 3, 'marker-end': markerFor(col) }));
-      if (e.label) label(svg, lx, ly, e.label, null, anchor);
-    });
-    fit(svg, width, top - 24, bottom + 24);
-    return svg;
   }
 
   /* ---------- hub map: an actor on top, one wide hub band, groups that list their members, one wide store band ---------- */
@@ -245,7 +206,7 @@
      the store both ways, or reads only (dashed, store to group), or not at all (link: false). */
   function hubDiagram(s) {
     const K = HUB, L = hubLayout(s), svg = svgRoot(), hub = s.hub || {}, hubCol = color(hub.color || 'gray');
-    const stroke = (x, from, to, col, dash) => svg.append(sv('path', { d: `M${x},${from} L${x},${to}`, fill: 'none', stroke: col, 'stroke-width': 3, 'marker-end': markerFor(col), 'stroke-dasharray': dash }));
+    const stroke = (x, from, to, col, dash) => svg.append(sv('path', { d: `M${x},${from} L${x},${to}`, fill: 'none', stroke: col, 'stroke-width': LINE, 'marker-end': markerFor(col), 'stroke-dasharray': dash }));
     const centred = (x, y, cls, str) => svg.append(sv('text', { x, y, 'text-anchor': 'middle', class: cls }, str));
     // one arrow down from the upper box and, with `twoWay`, one up again; a lone arrow sits on the centre, its label to the right
     const between = (x, upper, lower, cols, arrows) => {
@@ -267,7 +228,7 @@
     L.groups.forEach((placed, i) => {
       const g = placed.group, x = L.firstX + i * L.pitch, cx = x + L.groupW / 2, col = color(g.color, i);
       between(cx, y + K.band, groupY, { down: hubCol, up: col }, placed.arrows);
-      svg.append(sv('rect', { x, y: groupY, width: L.groupW, height: L.groupH, rx: 12, class: 'box', stroke: col }));
+      frame(svg, x, groupY, L.groupW, L.groupH, col);
       centred(cx, groupY + K.nameAt, 'title', g.name);
       if (g.sub) centred(cx, groupY + K.subAt, 'sub', g.sub);
       let pillY = groupY + (g.sub ? K.headerSub : K.header);
@@ -282,6 +243,310 @@
     return svg;
   }
 
+  /* ---------- flow map (modules, lifecycle): every box above the boxes its arrows point to; an arrow keeps to a lane of its own and its label sits in a gap in its line ---------- */
+  const FLOW = {   // sizes and spacing follow a Mermaid diagram as Obsidian draws it: boxes that fit their text, about 36px apart and 60px from row to row
+    title: 16, sub: 14, label: 15,                 // font sizes of .title, .sub and .arrow inside svg.flow in style.css
+    boxMin: 64, boxH: 40, boxSubH: 58, textPad: 14, // a box (a module, a state): least width; height without a sub line and with one; room beside its text
+    perRow: 3, maxW: 1196, phoneW: 390,            // boxes side by side at most; the width groups side by side stay within: the figure's, and on a phone the screen's, so groups stack there
+    tryAll: 7,                                     // a row of this many boxes and passing lines or fewer is tried in every order (5040 at most)
+    boxGap: 18, laneGap: 10, labelGap: 10,         // free space either side of a box, of a line that passes, of a label
+    head: 5, stub: 12,                             // an arrow head is this many line widths long; the straight piece of an arrow at a box, long enough for the head
+    corner: 6, trackGap: 10, trackClear: 5,        // an arrow turns at right angles: the radius of a turn; two arrows that run sideways in one zone are this far apart in height, and count as side by side when nearer than the last
+    zone: 7,                                       // height of the zone between a box and a label when no arrow turns in it
+    labelH: 22, baseline: 5, rowGap: 28,           // the row a label sits in; a text's baseline below the middle of its row; a gap no arrow passes
+    port: 16, portInset: 12, portEdge: 8,          // two arrows on one side of a box are this far apart; a box is placed to keep them this far from its corners, and none comes nearer than the last
+    inLine: 200, intoBox: 3, centred: 0.25,        // how hard a lane is pulled: into line with the next lane of its arrow, to within reach of the box under it, to the middle of a box; against 1 for the box above it
+    passes: 200, turns: 14, firm: 20, nudge: 24,   // rounds of pulling; turns of straightening after them, in which a box holds its place this hard, and moves this many px at most to meet a long arrow straight
+    widen: 16,                                     // a box this many px or fewer too narrow to meet an arrow straight grows by that much on both sides
+    slant: 3,                                      // a piece of an arrow that moves sideways by fewer px than this is drawn as one straight line, without turns
+    loop: 28, loopAt: 12,                          // how far a self-loop reaches right of its box; its ends below the top and above the bottom
+    edge: 12, bandGap: 36,                         // margin around the drawing; space between one band of groups and the next
+  };
+  const px = n => Math.round(n * 10) / 10;
+  /* Places a row of things, each as near the spot it wants as the least distances between neighbours allow (least squares: neighbours
+     that would change places are pooled and share one spot). gap[i] is the least distance from thing i - 1 to thing i. */
+  function spaced(want, gap, weight) {
+    const offset = [], pools = []; let sum = 0;
+    want.forEach((x, i) => {
+      sum += i ? gap[i] : 0; offset.push(sum);
+      let pool = { sum: (weight ? weight[i] : 1) * (x - sum), weight: weight ? weight[i] : 1, count: 1 };
+      while (pools.length && pools[pools.length - 1].sum * pool.weight >= pool.sum * pools[pools.length - 1].weight) {
+        const last = pools.pop(); pool = { sum: last.sum + pool.sum, weight: last.weight + pool.weight, count: last.count + pool.count };
+      }
+      pools.push(pool);
+    });
+    const xs = []; pools.forEach(pool => { for (let k = 0; k < pool.count; k++) xs.push(pool.sum / pool.weight + offset[xs.length]); });
+    return xs;
+  }
+  /* A line down (or up) through points [x, y, turn]. Two points in line are joined straight. Two that are not are joined by a piece
+     down, a piece sideways at the height `turn`, and a piece down again, with rounded corners; `turn` is kept on the lower point. */
+  const cornered = points => points.map(([x, y, turn], i) => {
+    if (!i) return `M${px(x)},${px(y)}`;
+    const [x0, y0, turn0] = points[i - 1], side = Math.sign(x - x0), down = y > y0 ? 1 : -1, at = down > 0 ? turn : turn0;
+    if (Math.abs(x - x0) < FLOW.slant) return `L${px(x)},${px(y)}`;
+    const r = Math.min(FLOW.corner, Math.abs(x - x0) / 2, Math.abs(at - y0), Math.abs(y - at));
+    return `L${px(x0)},${px(at - down * r)} Q${px(x0)},${px(at)} ${px(x0 + side * r)},${px(at)} L${px(x - side * r)},${px(at)} Q${px(x)},${px(at)} ${px(x)},${px(at + down * r)} L${px(x)},${px(y)}`;
+  }).join(' ');
+  /* Where everything in a flow map goes: boxes and arrows in, positions out, nothing drawn. The boxes are modules, with an arrow from
+     a caller to what it calls, or states, with an arrow from a state to the next; the words below are those of modules.
+     1. Down is from caller to callee. An arrow that would close a circle points up instead.
+     2. A module's row is the one under its lowest caller. Modules joined by arrows form a group; groups stand side by side in a band.
+     3. Levels alternate: a row of boxes, the gap under it, the next row. An arrow has a lane in every level between its two boxes, and
+        its label is its lane in one of the gaps, so boxes, lines and labels share a level without touching.
+     4. Lanes are ordered for the fewest crossings, then pulled straight. */
+  function flowLayout(nodes, edges, maxW = FLOW.maxW) {
+    const K = FLOW, labelPx = text => textPx(text, K.label);
+    const indexOf = new Map(nodes.map((n, v) => [n.name, v]));
+    const links = [], loops = nodes.map(() => []);
+    (edges || []).forEach(e => {
+      const a = indexOf.get(e.from), b = indexOf.get(e.to);
+      if (a == null || b == null) return;
+      if (a === b) loops[a].push(labelOf(e.label)); else links.push({ a, b, text: labelOf(e.label) });
+    });
+    const textW = nodes.map(n => Math.max(boldPx(n.name, K.title), textPx(n.sub, K.sub)) + 2 * K.textPad);
+    const boxH = nodes.some(n => labelOf(n.sub)) ? K.boxSubH : K.boxH;   // one height for every box of a diagram
+
+    // 1. which way is down, walking from the modules nothing calls
+    const calls = nodes.map(() => []), isCalled = nodes.map(() => false), state = nodes.map(() => 0);   // state: 1 while a module's callees are walked, 2 after
+    links.forEach(l => { calls[l.a].push(l); isCalled[l.b] = true; });
+    const walk = v => { state[v] = 1; calls[v].forEach(l => { if (state[l.b] === 1) l.up = true; else if (!state[l.b]) walk(l.b); }); state[v] = 2; };
+    nodes.forEach((n, v) => { if (!isCalled[v]) walk(v); });
+    nodes.forEach((n, v) => { if (!state[v]) walk(v); });
+    links.forEach(l => { l.top = l.up ? l.b : l.a; l.low = l.up ? l.a : l.b; });
+
+    // 2. ranks and groups
+    const over = nodes.map(() => []), under = nodes.map(() => []);
+    links.forEach(l => { over[l.low].push(l.top); under[l.top].push(l.low); });
+    const rank = nodes.map(() => -1);
+    const rankOf = v => rank[v] >= 0 ? rank[v] : (rank[v] = over[v].length ? 1 + Math.max(...over[v].map(rankOf)) : 0);
+    nodes.forEach((n, v) => rankOf(v));
+    nodes.forEach((n, v) => { if (!over[v].length && under[v].length) rank[v] = Math.min(...under[v].map(w => rank[w])) - 1; });   // a module nothing calls: right above its first callee
+    const group = nodes.map(() => -1); let groups = 0;
+    const join = (v, g) => { group[v] = g; over[v].concat(under[v]).forEach(w => { if (group[w] < 0) join(w, g); }); };
+    nodes.forEach((n, v) => { if (group[v] < 0) join(v, groups++); });
+
+    // 3 and 4, one group at a time: x of every box and lane, measured from the group's left edge
+    const layGroup = g => {
+      const members = nodes.map((n, v) => v).filter(v => group[v] === g), own = links.filter(l => group[l.a] === g);
+      const rowOf = {}; let rows = 0, cols = 0;
+      [...new Set(members.map(v => rank[v]))].sort((p, q) => p - q).forEach(r => {   // a rank with more boxes than fit side by side takes several rows
+        const same = members.filter(v => rank[v] === r), parts = Math.ceil(same.length / K.perRow), size = Math.ceil(same.length / parts);
+        same.forEach((v, i) => { rowOf[v] = rows + Math.floor(i / size); });
+        rows += parts; cols = Math.max(cols, size);
+      });
+      const levels = Array.from({ length: 2 * rows - 1 }, () => []), boxOf = {};
+      const tie = (upper, lower) => { upper.downs.push(lower); lower.ups.push(upper); };
+      members.forEach(v => {
+        const text = loops[v].filter(Boolean).join(' · '), loop = loops[v].length ? K.loop + (text ? K.labelGap + labelPx(text) : 0) : 0;   // room for a self-loop and its label
+        const busiest = Math.max(own.filter(l => l.top === v).length, own.filter(l => l.low === v).length);   // arrows on the side that has more of them
+        const w = Math.round(Math.max(K.boxMin, textW[v], 2 * K.portInset + (busiest - 1) * K.port));   // as wide as its text, or as its arrows side by side
+        boxOf[v] = { box: v, w, level: 2 * rowOf[v], ups: [], downs: [], left: w / 2 + K.boxGap, right: w / 2 + K.boxGap + loop };
+        levels[2 * rowOf[v]].push(boxOf[v]);
+      });
+      own.forEach(l => {
+        const first = 2 * rowOf[l.top] + 1, last = 2 * rowOf[l.low] - 1, labelLevel = first + 2 * ((last - first) >> 2);   // the label goes in the middle gap
+        let upper = boxOf[l.top]; l.lanes = [];
+        for (let level = first; level <= last; level++) {
+          const text = level === labelLevel ? l.text : '', half = text ? labelPx(text) / 2 + K.labelGap : K.laneGap;
+          const lane = { link: l, text, level, ups: [], downs: [], left: half, right: half };
+          tie(upper, lane); l.lanes.push(lane); levels[level].push(lane); upper = lane;
+        }
+        tie(upper, boxOf[l.low]);
+      });
+
+      // order: every row of boxes and passing lanes tried in each order it can take (its neighbours staying put), from three starts,
+      // for the fewest crossings and then the least sideways travel; a lane in a gap follows the order of its two ends
+      const boxRows = levels.filter((row, i) => i % 2 === 0), between = levels.filter((row, i) => i % 2).map(row => row.map(lane => [lane.ups[0], lane.downs[0]]));
+      const along = it => (it.at + 0.5) / boxRows[it.level / 2].length;
+      const cost = gap => {
+        let n = 0;
+        gap.forEach((p, i) => { n += Math.abs(along(p[0]) - along(p[1])) / 100; for (let j = i + 1; j < gap.length; j++) if ((p[0].at - gap[j][0].at) * (p[1].at - gap[j][1].at) < 0) n++; });
+        return n;
+      };
+      const around = r => (r ? cost(between[r - 1]) : 0) + (r < between.length ? cost(between[r]) : 0);
+      const settle = (row, r) => {
+        const take = order => order.forEach((it, i) => { row[i] = it; it.at = i; });
+        const items = row.slice(); let least = around(r), found = null;
+        const judge = () => { items.forEach((it, i) => { it.at = i; }); const n = around(r); if (n < least - 1e-9) { least = n; found = items.slice(); } };
+        const swap = (i, j) => { const it = items[i]; items[i] = items[j]; items[j] = it; };
+        const each = k => { if (k === items.length) return judge(); for (let i = k; i < items.length; i++) { swap(k, i); each(k + 1); swap(k, i); } };
+        if (items.length <= K.tryAll) each(0);
+        else for (let turn = 0, better = true; better && turn < 20; turn++) {   // too many orders to try: swap two neighbours while that helps
+          better = false;
+          for (let i = 0; i + 1 < items.length; i++) { const before = found; swap(i, i + 1); judge(); if (found === before) swap(i, i + 1); else better = true; }
+        }
+        take(found || row.slice());
+        return !!found;
+      };
+      const walked = flip => {   // the rows as a walk down from the top boxes meets them
+        const seen = new Set(), order = boxRows.map(() => []);
+        const go = it => { if (seen.has(it)) return; seen.add(it); order[it.level / 2].push(it); const next = it.downs.map(lane => lane.downs[0]); (flip ? next.reverse() : next).forEach(go); };
+        boxRows.forEach(row => row.forEach(go));
+        return order;
+      };
+      let best = null;
+      [boxRows.map(row => row.slice()), walked(false), walked(true)].forEach(start => {
+        start.forEach((order, r) => order.forEach((it, i) => { boxRows[r][i] = it; it.at = i; }));
+        for (let sweep = 0, moved = true; moved && sweep < 10; sweep++) { moved = false; boxRows.forEach((row, r) => { if (settle(row, r)) moved = true; }); }
+        const n = between.reduce((sum, gap) => sum + cost(gap), 0);
+        if (!best || n < best.n - 1e-9) best = { n, rows: boxRows.map(row => row.slice()) };
+      });
+      best.rows.forEach((order, r) => order.forEach((it, i) => { boxRows[r][i] = it; it.at = i; }));
+      levels.forEach((row, i) => { if (i % 2) row.sort((p, q) => p.ups[0].at - q.ups[0].at || p.downs[0].at - q.downs[0].at); row.forEach((it, at) => { it.at = at; }); });
+
+      // x: every level packed around one centre line, then each box and lane pulled toward its neighbours above and below. A lane is
+      // pulled hardest into line with the next lane of its arrow, then to within reach of its box (an arrow is straight wherever it
+      // meets a box between the box's corners), and weakly to the middle of the box, which also centres a box over its arrows.
+      const least = row => row.map((it, i) => i ? row[i - 1].right + it.left : 0), reach = b => b.w / 2 - K.portInset;
+      const near = (x, mid, by) => Math.min(mid + by, Math.max(mid - by, x));
+      const pulls = (it, o) => {
+        if (it.box == null && o.box == null) return [[K.inLine, o.x]];
+        const boxIsLower = it.box == null ? o.level > it.level : it.level > o.level;
+        return [[boxIsLower ? K.intoBox : 1, near(it.x, o.x, reach(it.box == null ? o : it))], [K.centred, o.x]];
+      };
+      levels.forEach(row => spaced(row.map(() => 0), least(row)).forEach((x, i) => { row[i].x = x; }));
+      for (let pass = 0; pass < K.passes; pass++) (pass % 2 ? levels.slice().reverse() : levels).forEach(row => {
+        const want = [], weight = [];
+        row.forEach(it => {
+          let sum = 0, total = 0; it.ups.concat(it.downs).forEach(o => pulls(it, o).forEach(([w, x]) => { sum += w * x; total += w; }));
+          want.push(total ? sum / total : it.x); weight.push(total || 1);
+        });
+        spaced(want, least(row), weight).forEach((x, i) => { row[i].x = x; });
+      });
+      // then, in turns: every lane of a long arrow wants the arrow's middle line, and a label between two neighbouring rows wants to be
+      // straight above the box it points down to, so that its arrow turns once, right under the upper box. Boxes give way to a long
+      // arrow and hold against a label. Each turn ends with every level spaced out again, so nothing ever touches.
+      const nudged = it => {   // a box a few px short of meeting its long arrows straight moves that far, so none of them ends in a small step
+        const ends = it.ups.concat(it.downs).filter(lane => lane.link.lanes.length > 1), far = it.w / 2 - K.portEdge;
+        const x = Math.min(Math.min(...ends.map(lane => lane.x + far)), Math.max(Math.max(...ends.map(lane => lane.x - far)), it.x));
+        return ends.length && Math.abs(x - it.x) <= K.nudge && ends.every(lane => Math.abs(lane.x - x) <= far + 0.01) ? x : it.x;
+      };
+      const widen = () => members.forEach(v => {
+        const b = boxOf[v], short = Math.ceil(Math.max(0, ...b.ups.concat(b.downs).map(lane => Math.abs(lane.x - b.x) - (b.w / 2 - K.portEdge)).filter(d => d <= K.widen)));
+        b.w += 2 * short; b.left += short; b.right += short;
+      });
+      for (let turn = 0; turn < K.turns; turn++) {
+        if (turn === K.turns - 6 || turn === K.turns - 3) widen();   // late, when the lanes have settled, and with turns left to space the rows out again
+        own.forEach(l => {
+          const mid = l.lanes.reduce((sum, lane) => sum + lane.x, 0) / l.lanes.length;
+          if (l.lanes.length > 1) return l.lanes.forEach(lane => { lane.want = mid; lane.hold = K.inLine; });
+          const lane = l.lanes[0], upper = lane.ups[0], lower = lane.downs[0];
+          const lo = Math.max(upper.x - reach(upper), lower.x - reach(lower)), hi = Math.min(upper.x + reach(upper), lower.x + reach(lower));   // where an arrow between two neighbouring rows is straight all the way
+          lane.want = lo <= hi ? near(lane.x, (lo + hi) / 2, (hi - lo) / 2) : near(lane.x, lower.x, reach(lower)); lane.hold = 1;
+        });
+        levels.forEach(row => spaced(row.map(it => it.box == null ? it.want : nudged(it)), least(row), row.map(it => it.box == null ? it.hold : K.firm)).forEach((x, i) => { row[i].x = x; }));
+      }
+      const all = levels.flat(), start = Math.min(...all.map(it => it.x - it.left));
+      all.forEach(it => { it.x -= start; });
+
+      // where each arrow meets its boxes: straight above or under its lane when the box reaches that far, side by side in lane order
+      const meet = (boxItem, lanes, side) => {
+        if (!lanes.length) return;
+        const lo = boxItem.x - boxItem.w / 2 + K.portEdge, hi = boxItem.x + boxItem.w / 2 - K.portEdge, apart = Math.min(K.port, (hi - lo) / Math.max(lanes.length - 1, 1));
+        lanes.sort((p, q) => p.at - q.at);
+        const most = hi - (lanes.length - 1) * apart;   // the first arrow's rightmost spot that leaves room for the others
+        const straight = o => o.x >= lo && o.x <= hi ? K.inLine : 1;   // an arrow that can be straight keeps its spot; one that bends anyway makes room
+        spaced(lanes.map(o => Math.min(hi, Math.max(lo, o.x))), lanes.map(() => apart), lanes.map(straight)).forEach((x, i) => { lanes[i][side] = Math.min(most, Math.max(lo, x - i * apart)) + i * apart; });
+      };
+      members.forEach(v => { meet(boxOf[v], boxOf[v].downs.slice(), 'from'); meet(boxOf[v], boxOf[v].ups.slice(), 'into'); });
+      // Tracks: the height at which each arrow that turns runs sideways, in the zone above a label row (`side` is above) and in the one
+      // below it. Arrows that would run side by side take different tracks. Of two that go the same way the outer one turns first, so
+      // they nest and do not cross. Returns how many tracks the zone needs.
+      const tracks = (lanes, side, topOf, bottomOf) => {
+        const turning = lanes.map(lane => ({ lane, top: topOf(lane), bottom: bottomOf(lane) })).filter(t => Math.abs(t.bottom - t.top) >= K.slant);
+        const right = turning.filter(t => t.bottom > t.top).sort((p, q) => q.top - p.top), left = turning.filter(t => t.bottom < t.top).sort((p, q) => p.top - q.top);
+        const placed = [];
+        right.concat(left).forEach(t => {
+          const lo = Math.min(t.top, t.bottom) - K.trackClear, hi = Math.max(t.top, t.bottom) + K.trackClear;
+          const beside = placed.filter(o => Math.min(o.top, o.bottom) <= hi && Math.max(o.top, o.bottom) >= lo);
+          t.track = Math.max(0, ...beside.filter(o => (o.bottom > o.top) === (t.bottom > t.top)).map(o => o.track + 1));
+          while (beside.some(o => o.track === t.track)) t.track++;
+          t.lane[side] = t.track; placed.push(t);
+        });
+        return Math.max(0, ...placed.map(t => t.track + 1));
+      };
+      const gaps = Array.from({ length: rows - 1 }, (_, i) => {
+        const lanes = levels[2 * i + 1];
+        return { lines: lanes.length, labels: lanes.filter(o => o.text).length, above: tracks(lanes, 'above', o => o.from == null ? o.ups[0].x : o.from, o => o.x), below: tracks(lanes, 'below', o => o.x, o => o.into == null ? o.downs[0].x : o.into) };
+      });
+      return { rows, cols, gaps, links: own, boxes: members.map(v => boxOf[v]), width: Math.max(...all.map(it => it.x + it.right)) };
+    };
+    const laid = []; for (let g = 0; g < groups; g++) laid.push(layGroup(g));
+    laid.sort((p, q) => (p.links.length ? 0 : 1) - (q.links.length ? 0 : 1));   // modules no arrow touches come last, in bands of their own
+
+    // bands: groups side by side while they hold perRow boxes or fewer across and fit maxW
+    const bands = [];
+    laid.forEach(grp => {
+      const loose = !grp.links.length; let band = bands[bands.length - 1];
+      if (!band || band.loose !== loose || band.cols + grp.cols > K.perRow || band.width + grp.width > maxW) bands.push(band = { loose, groups: [], cols: 0, width: 0 });
+      band.groups.push(grp); band.cols += grp.cols; band.width += grp.width;
+    });
+    const inner = Math.max(0, ...bands.map(band => band.width));
+    const out = { boxH, width: Math.round(inner + 2 * K.edge), boxes: [], arrows: [] };
+    let y = K.edge;
+    bands.forEach(band => {
+      // y: one height for each gap across the band, so the rows of neighbouring groups line up; a zone is as tall as its tracks need
+      const rows = Math.max(...band.groups.map(grp => grp.rows)), rowY = [y], labelY = [], labelH = [];
+      for (let i = 0; i + 1 < rows; i++) {
+        const used = band.groups.map(grp => grp.gaps[i]).filter(gap => gap && gap.lines);
+        const zone = side => Math.max(K.zone, 2 * K.corner + (Math.max(...used.map(gap => gap[side])) - 1) * K.trackGap);
+        labelH.push(used.some(gap => gap.labels) ? K.labelH : 0);   // no label in this gap: no row for one
+        labelY.push(used.length ? rowY[i] + boxH + K.stub + zone('above') : null);
+        rowY.push(used.length ? labelY[i] + labelH[i] + zone('below') + K.stub : rowY[i] + boxH + K.rowGap);
+      }
+      let left = K.edge + (inner - band.width) / 2;
+      band.groups.forEach(grp => {
+        grp.boxes.forEach(b => {
+          const x = left + b.x - b.w / 2, top = rowY[b.level / 2];
+          out.boxes.push({ node: b.box, x: px(x), y: px(top), w: b.w });
+          if (!loops[b.box].length) return;
+          const right = px(x + b.w), pull = px(K.loop / 0.75), y1 = px(top + K.loopAt), y2 = px(top + boxH - K.loopAt), text = loops[b.box].filter(Boolean).join(' · ');   // the curve's widest point is 3/4 of the way to its control points
+          out.arrows.push({ from: b.box, paths: [`M${right},${y1} C${right + pull},${y1 - 10} ${right + pull},${y2 + 10} ${right},${y2}`], label: text ? { x: right + K.loop + K.labelGap, y: top + boxH / 2 + K.baseline, text, anchor: 'start' } : null });
+        });
+        grp.links.forEach(l => {
+          const first = l.lanes[0], last = l.lanes[l.lanes.length - 1], parts = [[]]; let label = null;
+          const add = (x, at, turn) => parts[parts.length - 1].push([left + x, at, turn]);
+          const turnAt = (zoneTop, track) => zoneTop + K.corner + (track || 0) * K.trackGap;
+          const leave = rowY[(first.level - 1) / 2] + boxH, arrive = rowY[(last.level + 1) / 2];
+          let turn = null;   // where the arrow turns in the zone it crosses next
+          add(first.from, leave); add(first.from, leave + K.stub);
+          l.lanes.forEach(lane => {
+            if (lane.level % 2) {   // in a gap: straight through the label row, broken where the label is
+              const gap = (lane.level - 1) / 2, top = labelY[gap];
+              add(lane.x, top, turnAt(rowY[gap] + boxH + K.stub, lane.above));
+              if (lane.text) { label = { x: left + lane.x, y: top + K.labelH / 2 + K.baseline, text: lane.text }; parts.push([]); }
+              if (labelH[gap]) add(lane.x, top + labelH[gap]);
+              turn = turnAt(top + labelH[gap], lane.below);
+            } else { add(lane.x, rowY[lane.level / 2] - K.stub, turn); add(lane.x, rowY[lane.level / 2] + boxH + K.stub); }   // past a row of boxes
+          });
+          add(last.into, arrive - K.stub, turn); add(last.into, arrive);
+          if (l.up) parts.reverse().forEach(part => part.reverse());
+          out.arrows.push({ from: l.a, paths: parts.map(cornered), label });
+        });
+        left += grp.width;
+      });
+      y = rowY[rows - 1] + boxH + K.bandGap;
+    });
+    out.height = Math.round(Math.max(2 * K.edge, y - K.bandGap + K.edge));
+    return out;
+  }
+  /* Draws what flowLayout placed: the boxes, each arrow in its caller's colour with its head at the callee, then the labels. No line
+     runs behind a label: an arrow stops above its label and goes on under it. */
+  function flowDiagram(nodes, edges) {
+    const K = FLOW, L = flowLayout(nodes, edges, PHONE.matches ? K.phoneW : K.maxW), svg = svgRoot(K.head), colOf = v => color(nodes[v].color, v);
+    L.boxes.forEach(b => {
+      const n = nodes[b.node], sub = labelOf(n.sub), mid = b.x + b.w / 2;
+      frame(svg, b.x, b.y, b.w, L.boxH, colOf(b.node));
+      svg.append(sv('text', { x: mid, y: b.y + (sub ? 24 : L.boxH / 2 + 5.5), 'text-anchor': 'middle', class: 'title' }, n.name));
+      if (sub) svg.append(sv('text', { x: mid, y: b.y + 44, 'text-anchor': 'middle', class: 'sub' }, sub));
+    });
+    L.arrows.forEach(a => a.paths.forEach((d, i) => svg.append(sv('path', { d, fill: 'none', stroke: colOf(a.from), 'stroke-width': LINE, 'marker-end': i === a.paths.length - 1 ? markerFor(colOf(a.from)) : null }))));
+    L.arrows.forEach(a => { if (a.label) svg.append(sv('text', { x: px(a.label.x), y: px(a.label.y), 'text-anchor': a.label.anchor || 'middle', class: 'arrow' }, a.label.text)); });
+    fit(svg, L.width, 0, L.height);
+    svg.setAttribute('class', 'flow');   // centred in its figure, with its own text sizes (style.css)
+    return svg;
+  }
+
   function sequenceDiagram(s) {
     const actors = s.actors || [], steps = s.steps || [];
     const LW = 210, GAP = 60, TOP = 110, STEP = 96;
@@ -292,7 +557,7 @@
     steps.forEach((st, i) => {
       const x1 = cx[st.from], x2 = cx[st.to]; if (x1 == null || x2 == null) return;
       const y = TOP + i * STEP; const col = cx['#' + st.from]; const dir = x2 > x1 ? 1 : -1;
-      svg.append(sv('line', { x1: x1 + dir * 4, y1: y, x2: x2 - dir * 12, y2: y, stroke: col, 'stroke-width': 3, 'marker-end': markerFor(col), 'stroke-dasharray': st.reply ? '8 6' : null }));
+      svg.append(sv('line', { x1: x1 + dir * 4, y1: y, x2: x2 - dir * 12, y2: y, stroke: col, 'stroke-width': LINE, 'marker-end': markerFor(col), 'stroke-dasharray': st.reply ? '8 6' : null }));
       const mx = (x1 + x2) / 2; label(svg, mx, y - 12, st.label || '');
       if (st.value) label(svg, mx, y + 28, st.value, 'sub');
     });
@@ -311,7 +576,7 @@
     roots.forEach(r => walk(r, n => {
       const x = 20 + n._d * DX, y = 20 + n._y; const col = color(n.color, n._d);
       box(svg, x, y, W, H, n.name, n.sub, col); bottom = Math.max(bottom, y + H);
-      (n.children || []).forEach(c => { const cy = 20 + c._y + H / 2; svg.append(sv('path', { d: `M${x + W},${y + H / 2} L${x + W + 30},${y + H / 2} L${x + W + 30},${cy} L${x + DX},${cy}`, fill: 'none', stroke: col, 'stroke-width': 3, 'marker-end': markerFor(col) })); });
+      (n.children || []).forEach(c => { const cy = 20 + c._y + H / 2; svg.append(sv('path', { d: `M${x + W},${y + H / 2} L${x + W + 30},${y + H / 2} L${x + W + 30},${cy} L${x + DX},${cy}`, fill: 'none', stroke: col, 'stroke-width': LINE, 'marker-end': markerFor(col) })); });
     }));
     fit(svg, (depth + 1) * DX + 20, 0, bottom + 20);
     return svg;
@@ -448,14 +713,14 @@
   const RENDER = {
     sequence: s => [fig(sequenceDiagram(s), s.caption), s.table ? table(s.table) : null],
     json: s => h('div', { class: 'tiles' + (s.stack ? ' stack' : '') }, (s.items || []).map((it, i) => tile({ title: it.title, json: it.value, unknown: it.unknown, lines: it.lines, color: it.color }, i))),
-    modules: s => [fig(boxesDiagram(M.modules || [], s.edges), s.caption), s.table ? table(s.table) : null, files().length ? [h('h3', {}, 'New and modified in this PR'), filesGrid()] : null],
+    modules: s => [fig(flowDiagram(M.modules || [], s.edges), s.caption), s.table ? table(s.table) : null, files().length ? [h('h3', {}, 'New and modified in this PR'), filesGrid()] : null],
     hub: s => [fig(hubDiagram(s), s.caption), s.table ? table(s.table) : null],
     tree: s => fig(treeDiagram(s.roots || []), s.caption),
     table: s => table(s),
     tiles: s => h('div', { class: 'tiles' + (s.stack ? ' stack' : '') }, (s.items || []).map(tile)),
     code: s => codeBlock(s.code, s.edge),
     'file-tiles': () => files().length ? groupedFileTiles() : null,
-    lifecycle: s => { const states = (s.states || []).map((st, i) => typeof st === 'string' ? { name: st, color: CYCLE[i % CYCLE.length] } : st); return fig(boxesDiagram(states, s.transitions), s.caption); },
+    lifecycle: s => { const states = (s.states || []).map((st, i) => typeof st === 'string' ? { name: st, color: CYCLE[i % CYCLE.length] } : st); return fig(flowDiagram(states, s.transitions), s.caption); },
     proposal: s => [
       s.current ? [h('h3', {}, 'CURRENT'), h('div', { class: 'tiles stack' }, tile({ ...s.current, color: s.current.color || 'gray' }, 0))] : null,   // a first decision has no current design
       ...(s.options || []).map((o, i) => [h('h3', {}, `MODIFIED · ${o.title}`), h('div', { class: 'tiles stack' }, tile({ ...o, title: o.title }, i + 1))]).flat(),

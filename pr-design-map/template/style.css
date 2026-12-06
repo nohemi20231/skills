@@ -211,6 +211,10 @@ td.yes{color:var(--add);font-weight:700}td.no{color:var(--del);font-weight:700}
 /* Figures (SVG) */
 figure{margin:12px 0;background:var(--tile);border:1px solid var(--border);border-radius:10px;padding:14px;overflow:auto}
 figure svg{display:block;max-width:100%;height:auto;font-family:var(--font-text)}
+figure svg.flow{margin:0 auto}
+svg.flow .title{font-size:16px}
+svg.flow .sub{font-size:14px}
+svg.flow .arrow{font-size:15px;font-weight:400}
 .swipe{display:none;margin:-4px 0 12px;font-size:15px;font-weight:700;color:var(--muted)}
 figure.overflows+.swipe{display:block}
 svg text{fill:var(--ink)}
@@ -218,7 +222,7 @@ svg .title{font-size:22px;font-weight:700}
 svg .sub{font-size:16px}
 svg .arrow{font-size:17px;font-weight:700}
 svg .halo{fill:var(--tile);stroke:var(--tile);stroke-width:8px;stroke-linejoin:round}
-svg .box{fill:var(--tile);stroke-width:3px}
+svg .box{fill:var(--tile);stroke-width:1.5px}
 svg .member{fill:var(--tile);stroke:var(--border);stroke-width:2px}
 svg .lane{stroke:var(--border);stroke-width:2px;stroke-dasharray:6 6}
 
