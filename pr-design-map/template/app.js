@@ -132,10 +132,11 @@
   /* ---------- SVG helpers ---------- */
   const NS = 'http://www.w3.org/2000/svg';
   const sv = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs || {}) if (attrs[k] != null) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
-  function svgRoot() { const s = sv('svg'); const d = sv('defs'); d.innerHTML = Object.entries(COLORS).map(([k, v]) => `<marker id="arr-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${v}"/></marker>`).join(''); s.append(d); return s; }
+  function svgRoot(head = 7) { const s = sv('svg'); const d = sv('defs'); d.innerHTML = Object.entries(COLORS).map(([k, v]) => `<marker id="arr-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="${head}" markerHeight="${head}" orient="auto"><path d="M0,1.5 L10,5 L0,8.5 z" fill="${v}"/></marker>`).join(''); s.append(d); return s; }
   /* viewBox fitted to what was drawn (y0..y1), so a figure carries no empty bands; aspect-ratio keeps the height in step when max-width shrinks it.
      The figure may shrink a wide diagram to 87.5% at most (16px text stays at 14px); past that it scrolls. */
   function fit(svg, w, y0, y1) { const hgt = Math.round(y1 - y0); svg.setAttribute('viewBox', `0 ${Math.round(y0)} ${w} ${hgt}`); svg.setAttribute('width', w); svg.setAttribute('height', hgt); svg.style.aspectRatio = `${w} / ${hgt}`; svg.style.minWidth = `${Math.round(w * 0.875)}px`; }
+  const LINE = 2;   // px, every arrow in every diagram; an arrow head is seven times that long, five times in a flow map
   const markerFor = c => `url(#arr-${Object.keys(COLORS).find(k => COLORS[k] === c) || 'gray'})`;
   /* an arrow label over a halo: a copy stroked in the tile colour drawn first, the text on top. (One stroked text with paint-order lets
      each glyph's stroke cover its neighbour's fill in some renderers, which breaks the letters.) */
@@ -143,8 +144,10 @@
     const a = { x, y, 'text-anchor': anchor || 'middle' };
     svg.append(sv('text', { ...a, class: `halo ${cls || 'arrow'}`, 'aria-hidden': 'true' }, text), sv('text', { ...a, class: cls || 'arrow' }, text));
   }
+  /* a box: the tile colour inside and a thin border in the box's own colour */
+  function frame(svg, x, y, w, hgt, col) { svg.append(sv('rect', { x, y, width: w, height: hgt, rx: 6, class: 'box', stroke: col })); }
   function box(svg, x, y, w, hgt, title, sub, col) {
-    svg.append(sv('rect', { x, y, width: w, height: hgt, rx: 12, class: 'box', stroke: col }));
+    frame(svg, x, y, w, hgt, col);
     svg.append(sv('text', { x: x + w / 2, y: y + (sub ? hgt / 2 - 6 : hgt / 2 + 8), 'text-anchor': 'middle', class: 'title' }, title));
     if (sub) svg.append(sv('text', { x: x + w / 2, y: y + hgt / 2 + 20, 'text-anchor': 'middle', class: 'sub' }, sub));
   }
@@ -203,7 +206,7 @@
      the store both ways, or reads only (dashed, store to group), or not at all (link: false). */
   function hubDiagram(s) {
     const K = HUB, L = hubLayout(s), svg = svgRoot(), hub = s.hub || {}, hubCol = color(hub.color || 'gray');
-    const stroke = (x, from, to, col, dash) => svg.append(sv('path', { d: `M${x},${from} L${x},${to}`, fill: 'none', stroke: col, 'stroke-width': 3, 'marker-end': markerFor(col), 'stroke-dasharray': dash }));
+    const stroke = (x, from, to, col, dash) => svg.append(sv('path', { d: `M${x},${from} L${x},${to}`, fill: 'none', stroke: col, 'stroke-width': LINE, 'marker-end': markerFor(col), 'stroke-dasharray': dash }));
     const centred = (x, y, cls, str) => svg.append(sv('text', { x, y, 'text-anchor': 'middle', class: cls }, str));
     // one arrow down from the upper box and, with `twoWay`, one up again; a lone arrow sits on the centre, its label to the right
     const between = (x, upper, lower, cols, arrows) => {
@@ -225,7 +228,7 @@
     L.groups.forEach((placed, i) => {
       const g = placed.group, x = L.firstX + i * L.pitch, cx = x + L.groupW / 2, col = color(g.color, i);
       between(cx, y + K.band, groupY, { down: hubCol, up: col }, placed.arrows);
-      svg.append(sv('rect', { x, y: groupY, width: L.groupW, height: L.groupH, rx: 12, class: 'box', stroke: col }));
+      frame(svg, x, groupY, L.groupW, L.groupH, col);
       centred(cx, groupY + K.nameAt, 'title', g.name);
       if (g.sub) centred(cx, groupY + K.subAt, 'sub', g.sub);
       let pillY = groupY + (g.sub ? K.headerSub : K.header);
@@ -241,21 +244,23 @@
   }
 
   /* ---------- flow map (modules, lifecycle): every box above the boxes its arrows point to; an arrow keeps to a lane of its own and its label sits in a gap in its line ---------- */
-  const FLOW = {
-    title: 22, sub: 16, label: 17,                 // font sizes of .title, .sub and .arrow in style.css
-    boxMin: 210, boxH: 84, textPad: 24,            // a box (a module, a state): least width, height, room beside its text
+  const FLOW = {   // sizes and spacing follow a Mermaid diagram as Obsidian draws it: boxes that fit their text, about 36px apart and 60px from row to row
+    title: 16, sub: 14, label: 15,                 // font sizes of .title, .sub and .arrow inside svg.flow in style.css
+    boxMin: 64, boxH: 40, boxSubH: 58, textPad: 14, // a box (a module, a state): least width; height without a sub line and with one; room beside its text
     perRow: 3, maxW: 1196, phoneW: 390,            // boxes side by side at most; the width groups side by side stay within: the figure's, and on a phone the screen's, so groups stack there
     tryAll: 7,                                     // a row of this many boxes and passing lines or fewer is tried in every order (5040 at most)
-    boxGap: 20, laneGap: 14, labelGap: 12,         // free space either side of a box, of a line that passes, of a label
-    stub: 22,                                      // the straight piece of an arrow at a box, long enough for the arrow head
-    bend: 16, bendMax: 72, slope: 0.45,            // height of the bend between a box and a label: least, most, and for each px it moves sideways
-    labelH: 32, baseline: 6, rowGap: 40,           // the row a label sits in; a text's baseline below the middle of its row; a gap no arrow passes
-    port: 26, portInset: 22, portEdge: 14,         // two arrows on one side of a box are this far apart; a box is placed to keep them this far from its corners, and none comes nearer than the last
+    boxGap: 18, laneGap: 10, labelGap: 10,         // free space either side of a box, of a line that passes, of a label
+    head: 5, stub: 12,                             // an arrow head is this many line widths long; the straight piece of an arrow at a box, long enough for the head
+    corner: 6, trackGap: 10, trackClear: 5,        // an arrow turns at right angles: the radius of a turn; two arrows that run sideways in one zone are this far apart in height, and count as side by side when nearer than the last
+    zone: 7,                                       // height of the zone between a box and a label when no arrow turns in it
+    labelH: 22, baseline: 5, rowGap: 28,           // the row a label sits in; a text's baseline below the middle of its row; a gap no arrow passes
+    port: 16, portInset: 12, portEdge: 8,          // two arrows on one side of a box are this far apart; a box is placed to keep them this far from its corners, and none comes nearer than the last
     inLine: 200, intoBox: 3, centred: 0.25,        // how hard a lane is pulled: into line with the next lane of its arrow, to within reach of the box under it, to the middle of a box; against 1 for the box above it
-    passes: 200, turns: 12, firm: 20,              // rounds of pulling; turns of straightening after them, in which a box holds its place this hard
-    slant: 3,                                      // a piece of an arrow that moves sideways by fewer px than this is drawn as a straight line, not as a bend
-    loop: 36, loopAt: 18,                          // how far a self-loop reaches right of its box; its ends below the top and above the bottom
-    edge: 20, bandGap: 48,                         // margin around the drawing; space between one band of groups and the next
+    passes: 200, turns: 14, firm: 20, nudge: 24,   // rounds of pulling; turns of straightening after them, in which a box holds its place this hard, and moves this many px at most to meet a long arrow straight
+    widen: 16,                                     // a box this many px or fewer too narrow to meet an arrow straight grows by that much on both sides
+    slant: 3,                                      // a piece of an arrow that moves sideways by fewer px than this is drawn as one straight line, without turns
+    loop: 28, loopAt: 12,                          // how far a self-loop reaches right of its box; its ends below the top and above the bottom
+    edge: 12, bandGap: 36,                         // margin around the drawing; space between one band of groups and the next
   };
   const px = n => Math.round(n * 10) / 10;
   /* Places a row of things, each as near the spot it wants as the least distances between neighbours allow (least squares: neighbours
@@ -273,11 +278,14 @@
     const xs = []; pools.forEach(pool => { for (let k = 0; k < pool.count; k++) xs.push(pool.sum / pool.weight + offset[xs.length]); });
     return xs;
   }
-  /* a line through points that leaves and reaches each of them vertically: straight when two are in line, an S-bend when they are not */
-  const curved = points => points.map(([x, y], i) => {
+  /* A line down (or up) through points [x, y, turn]. Two points in line are joined straight. Two that are not are joined by a piece
+     down, a piece sideways at the height `turn`, and a piece down again, with rounded corners; `turn` is kept on the lower point. */
+  const cornered = points => points.map(([x, y, turn], i) => {
     if (!i) return `M${px(x)},${px(y)}`;
-    const [x0, y0] = points[i - 1], mid = px((y0 + y) / 2);
-    return Math.abs(x - x0) < FLOW.slant ? `L${px(x)},${px(y)}` : `C${px(x0)},${mid} ${px(x)},${mid} ${px(x)},${px(y)}`;
+    const [x0, y0, turn0] = points[i - 1], side = Math.sign(x - x0), down = y > y0 ? 1 : -1, at = down > 0 ? turn : turn0;
+    if (Math.abs(x - x0) < FLOW.slant) return `L${px(x)},${px(y)}`;
+    const r = Math.min(FLOW.corner, Math.abs(x - x0) / 2, Math.abs(at - y0), Math.abs(y - at));
+    return `L${px(x0)},${px(at - down * r)} Q${px(x0)},${px(at)} ${px(x0 + side * r)},${px(at)} L${px(x - side * r)},${px(at)} Q${px(x)},${px(at)} ${px(x)},${px(at + down * r)} L${px(x)},${px(y)}`;
   }).join(' ');
   /* Where everything in a flow map goes: boxes and arrows in, positions out, nothing drawn. The boxes are modules, with an arrow from
      a caller to what it calls, or states, with an arrow from a state to the next; the words below are those of modules.
@@ -287,7 +295,7 @@
         its label is its lane in one of the gaps, so boxes, lines and labels share a level without touching.
      4. Lanes are ordered for the fewest crossings, then pulled straight. */
   function flowLayout(nodes, edges, maxW = FLOW.maxW) {
-    const K = FLOW, labelPx = text => boldPx(text, K.label);
+    const K = FLOW, labelPx = text => textPx(text, K.label);
     const indexOf = new Map(nodes.map((n, v) => [n.name, v]));
     const links = [], loops = nodes.map(() => []);
     (edges || []).forEach(e => {
@@ -295,7 +303,8 @@
       if (a == null || b == null) return;
       if (a === b) loops[a].push(labelOf(e.label)); else links.push({ a, b, text: labelOf(e.label) });
     });
-    const boxW = Math.round(Math.max(K.boxMin, ...nodes.map(n => Math.max(boldPx(n.name, K.title), textPx(n.sub, K.sub)) + 2 * K.textPad)));
+    const textW = nodes.map(n => Math.max(boldPx(n.name, K.title), textPx(n.sub, K.sub)) + 2 * K.textPad);
+    const boxH = nodes.some(n => labelOf(n.sub)) ? K.boxSubH : K.boxH;   // one height for every box of a diagram
 
     // 1. which way is down, walking from the modules nothing calls
     const calls = nodes.map(() => []), isCalled = nodes.map(() => false), state = nodes.map(() => 0);   // state: 1 while a module's callees are walked, 2 after
@@ -329,7 +338,9 @@
       const tie = (upper, lower) => { upper.downs.push(lower); lower.ups.push(upper); };
       members.forEach(v => {
         const text = loops[v].filter(Boolean).join(' · '), loop = loops[v].length ? K.loop + (text ? K.labelGap + labelPx(text) : 0) : 0;   // room for a self-loop and its label
-        boxOf[v] = { box: v, level: 2 * rowOf[v], ups: [], downs: [], left: boxW / 2 + K.boxGap, right: boxW / 2 + K.boxGap + loop };
+        const busiest = Math.max(own.filter(l => l.top === v).length, own.filter(l => l.low === v).length);   // arrows on the side that has more of them
+        const w = Math.round(Math.max(K.boxMin, textW[v], 2 * K.portInset + (busiest - 1) * K.port));   // as wide as its text, or as its arrows side by side
+        boxOf[v] = { box: v, w, level: 2 * rowOf[v], ups: [], downs: [], left: w / 2 + K.boxGap, right: w / 2 + K.boxGap + loop };
         levels[2 * rowOf[v]].push(boxOf[v]);
       });
       own.forEach(l => {
@@ -386,12 +397,12 @@
       // x: every level packed around one centre line, then each box and lane pulled toward its neighbours above and below. A lane is
       // pulled hardest into line with the next lane of its arrow, then to within reach of its box (an arrow is straight wherever it
       // meets a box between the box's corners), and weakly to the middle of the box, which also centres a box over its arrows.
-      const least = row => row.map((it, i) => i ? row[i - 1].right + it.left : 0), reach = boxW / 2 - K.portInset;
-      const within = (x, mid) => Math.min(mid + reach, Math.max(mid - reach, x));
+      const least = row => row.map((it, i) => i ? row[i - 1].right + it.left : 0), reach = b => b.w / 2 - K.portInset;
+      const near = (x, mid, by) => Math.min(mid + by, Math.max(mid - by, x));
       const pulls = (it, o) => {
         if (it.box == null && o.box == null) return [[K.inLine, o.x]];
         const boxIsLower = it.box == null ? o.level > it.level : it.level > o.level;
-        return [[boxIsLower ? K.intoBox : 1, within(it.x, o.x)], [K.centred, o.x]];
+        return [[boxIsLower ? K.intoBox : 1, near(it.x, o.x, reach(it.box == null ? o : it))], [K.centred, o.x]];
       };
       levels.forEach(row => spaced(row.map(() => 0), least(row)).forEach((x, i) => { row[i].x = x; }));
       for (let pass = 0; pass < K.passes; pass++) (pass % 2 ? levels.slice().reverse() : levels).forEach(row => {
@@ -403,15 +414,27 @@
         spaced(want, least(row), weight).forEach((x, i) => { row[i].x = x; });
       });
       // then, in turns: every lane of a long arrow wants the arrow's middle line, and a label between two neighbouring rows wants to be
-      // straight above the box it points down to, so that its arrow bends once, right under the upper box. Boxes give way to a long
+      // straight above the box it points down to, so that its arrow turns once, right under the upper box. Boxes give way to a long
       // arrow and hold against a label. Each turn ends with every level spaced out again, so nothing ever touches.
+      const nudged = it => {   // a box a few px short of meeting its long arrows straight moves that far, so none of them ends in a small step
+        const ends = it.ups.concat(it.downs).filter(lane => lane.link.lanes.length > 1), far = it.w / 2 - K.portEdge;
+        const x = Math.min(Math.min(...ends.map(lane => lane.x + far)), Math.max(Math.max(...ends.map(lane => lane.x - far)), it.x));
+        return ends.length && Math.abs(x - it.x) <= K.nudge && ends.every(lane => Math.abs(lane.x - x) <= far + 0.01) ? x : it.x;
+      };
+      const widen = () => members.forEach(v => {
+        const b = boxOf[v], short = Math.ceil(Math.max(0, ...b.ups.concat(b.downs).map(lane => Math.abs(lane.x - b.x) - (b.w / 2 - K.portEdge)).filter(d => d <= K.widen)));
+        b.w += 2 * short; b.left += short; b.right += short;
+      });
       for (let turn = 0; turn < K.turns; turn++) {
+        if (turn === K.turns - 6 || turn === K.turns - 3) widen();   // late, when the lanes have settled, and with turns left to space the rows out again
         own.forEach(l => {
           const mid = l.lanes.reduce((sum, lane) => sum + lane.x, 0) / l.lanes.length;
-          const upper = l.lanes[0].ups[0].x, lower = l.lanes[0].downs[0].x, lo = Math.max(upper, lower) - reach, hi = Math.min(upper, lower) + reach;   // where an arrow between two neighbouring rows is straight all the way
-          l.lanes.forEach(lane => { lane.want = l.lanes.length > 1 ? mid : lo <= hi ? Math.min(hi, Math.max(lo, lane.x)) : within(lane.x, lower); lane.hold = l.lanes.length > 1 ? K.inLine : 1; });
+          if (l.lanes.length > 1) return l.lanes.forEach(lane => { lane.want = mid; lane.hold = K.inLine; });
+          const lane = l.lanes[0], upper = lane.ups[0], lower = lane.downs[0];
+          const lo = Math.max(upper.x - reach(upper), lower.x - reach(lower)), hi = Math.min(upper.x + reach(upper), lower.x + reach(lower));   // where an arrow between two neighbouring rows is straight all the way
+          lane.want = lo <= hi ? near(lane.x, (lo + hi) / 2, (hi - lo) / 2) : near(lane.x, lower.x, reach(lower)); lane.hold = 1;
         });
-        levels.forEach(row => spaced(row.map(it => it.box == null ? it.want : it.x), least(row), row.map(it => it.box == null ? it.hold : K.firm)).forEach((x, i) => { row[i].x = x; }));
+        levels.forEach(row => spaced(row.map(it => it.box == null ? it.want : nudged(it)), least(row), row.map(it => it.box == null ? it.hold : K.firm)).forEach((x, i) => { row[i].x = x; }));
       }
       const all = levels.flat(), start = Math.min(...all.map(it => it.x - it.left));
       all.forEach(it => { it.x -= start; });
@@ -419,15 +442,33 @@
       // where each arrow meets its boxes: straight above or under its lane when the box reaches that far, side by side in lane order
       const meet = (boxItem, lanes, side) => {
         if (!lanes.length) return;
-        const lo = boxItem.x - boxW / 2 + K.portEdge, hi = boxItem.x + boxW / 2 - K.portEdge, apart = Math.min(K.port, (hi - lo) / Math.max(lanes.length - 1, 1));
+        const lo = boxItem.x - boxItem.w / 2 + K.portEdge, hi = boxItem.x + boxItem.w / 2 - K.portEdge, apart = Math.min(K.port, (hi - lo) / Math.max(lanes.length - 1, 1));
         lanes.sort((p, q) => p.at - q.at);
         const most = hi - (lanes.length - 1) * apart;   // the first arrow's rightmost spot that leaves room for the others
         const straight = o => o.x >= lo && o.x <= hi ? K.inLine : 1;   // an arrow that can be straight keeps its spot; one that bends anyway makes room
         spaced(lanes.map(o => Math.min(hi, Math.max(lo, o.x))), lanes.map(() => apart), lanes.map(straight)).forEach((x, i) => { lanes[i][side] = Math.min(most, Math.max(lo, x - i * apart)) + i * apart; });
       };
       members.forEach(v => { meet(boxOf[v], boxOf[v].downs.slice(), 'from'); meet(boxOf[v], boxOf[v].ups.slice(), 'into'); });
-      const sideways = (lanes, end, next) => Math.max(0, ...lanes.map(o => Math.abs(o.x - (o[end] == null ? o[next][0].x : o[end]))));
-      const gaps = Array.from({ length: rows - 1 }, (_, i) => ({ lines: levels[2 * i + 1].length, labels: levels[2 * i + 1].filter(o => o.text).length, above: sideways(levels[2 * i + 1], 'from', 'ups'), below: sideways(levels[2 * i + 1], 'into', 'downs') }));
+      // Tracks: the height at which each arrow that turns runs sideways, in the zone above a label row (`side` is above) and in the one
+      // below it. Arrows that would run side by side take different tracks. Of two that go the same way the outer one turns first, so
+      // they nest and do not cross. Returns how many tracks the zone needs.
+      const tracks = (lanes, side, topOf, bottomOf) => {
+        const turning = lanes.map(lane => ({ lane, top: topOf(lane), bottom: bottomOf(lane) })).filter(t => Math.abs(t.bottom - t.top) >= K.slant);
+        const right = turning.filter(t => t.bottom > t.top).sort((p, q) => q.top - p.top), left = turning.filter(t => t.bottom < t.top).sort((p, q) => p.top - q.top);
+        const placed = [];
+        right.concat(left).forEach(t => {
+          const lo = Math.min(t.top, t.bottom) - K.trackClear, hi = Math.max(t.top, t.bottom) + K.trackClear;
+          const beside = placed.filter(o => Math.min(o.top, o.bottom) <= hi && Math.max(o.top, o.bottom) >= lo);
+          t.track = Math.max(0, ...beside.filter(o => (o.bottom > o.top) === (t.bottom > t.top)).map(o => o.track + 1));
+          while (beside.some(o => o.track === t.track)) t.track++;
+          t.lane[side] = t.track; placed.push(t);
+        });
+        return Math.max(0, ...placed.map(t => t.track + 1));
+      };
+      const gaps = Array.from({ length: rows - 1 }, (_, i) => {
+        const lanes = levels[2 * i + 1];
+        return { lines: lanes.length, labels: lanes.filter(o => o.text).length, above: tracks(lanes, 'above', o => o.from == null ? o.ups[0].x : o.from, o => o.x), below: tracks(lanes, 'below', o => o.x, o => o.into == null ? o.downs[0].x : o.into) };
+      });
       return { rows, cols, gaps, links: own, boxes: members.map(v => boxOf[v]), width: Math.max(...all.map(it => it.x + it.right)) };
     };
     const laid = []; for (let g = 0; g < groups; g++) laid.push(layGroup(g));
@@ -441,47 +482,50 @@
       band.groups.push(grp); band.cols += grp.cols; band.width += grp.width;
     });
     const inner = Math.max(0, ...bands.map(band => band.width));
-    const out = { boxW, width: Math.round(inner + 2 * K.edge), boxes: [], arrows: [] };
+    const out = { boxH, width: Math.round(inner + 2 * K.edge), boxes: [], arrows: [] };
     let y = K.edge;
     bands.forEach(band => {
-      // y: one height for each gap across the band, so the rows of neighbouring groups line up; a gap is taller where an arrow moves far sideways
+      // y: one height for each gap across the band, so the rows of neighbouring groups line up; a zone is as tall as its tracks need
       const rows = Math.max(...band.groups.map(grp => grp.rows)), rowY = [y], labelY = [], labelH = [];
       for (let i = 0; i + 1 < rows; i++) {
         const used = band.groups.map(grp => grp.gaps[i]).filter(gap => gap && gap.lines);
-        const bend = side => Math.min(K.bendMax, Math.max(K.bend, K.slope * Math.max(...used.map(gap => gap[side]))));
+        const zone = side => Math.max(K.zone, 2 * K.corner + (Math.max(...used.map(gap => gap[side])) - 1) * K.trackGap);
         labelH.push(used.some(gap => gap.labels) ? K.labelH : 0);   // no label in this gap: no row for one
-        labelY.push(used.length ? rowY[i] + K.boxH + K.stub + bend('above') : null);
-        rowY.push(used.length ? labelY[i] + labelH[i] + bend('below') + K.stub : rowY[i] + K.boxH + K.rowGap);
+        labelY.push(used.length ? rowY[i] + boxH + K.stub + zone('above') : null);
+        rowY.push(used.length ? labelY[i] + labelH[i] + zone('below') + K.stub : rowY[i] + boxH + K.rowGap);
       }
       let left = K.edge + (inner - band.width) / 2;
       band.groups.forEach(grp => {
         grp.boxes.forEach(b => {
-          const x = left + b.x - boxW / 2, top = rowY[b.level / 2];
-          out.boxes.push({ node: b.box, x: px(x), y: px(top) });
+          const x = left + b.x - b.w / 2, top = rowY[b.level / 2];
+          out.boxes.push({ node: b.box, x: px(x), y: px(top), w: b.w });
           if (!loops[b.box].length) return;
-          const right = px(x + boxW), pull = px(K.loop / 0.75), y1 = px(top + K.loopAt), y2 = px(top + K.boxH - K.loopAt), text = loops[b.box].filter(Boolean).join(' · ');   // the curve's widest point is 3/4 of the way to its control points
-          out.arrows.push({ from: b.box, paths: [`M${right},${y1} C${right + pull},${y1 - 14} ${right + pull},${y2 + 14} ${right},${y2}`], label: text ? { x: right + K.loop + K.labelGap, y: top + K.boxH / 2 + K.baseline, text, anchor: 'start' } : null });
+          const right = px(x + b.w), pull = px(K.loop / 0.75), y1 = px(top + K.loopAt), y2 = px(top + boxH - K.loopAt), text = loops[b.box].filter(Boolean).join(' · ');   // the curve's widest point is 3/4 of the way to its control points
+          out.arrows.push({ from: b.box, paths: [`M${right},${y1} C${right + pull},${y1 - 10} ${right + pull},${y2 + 10} ${right},${y2}`], label: text ? { x: right + K.loop + K.labelGap, y: top + boxH / 2 + K.baseline, text, anchor: 'start' } : null });
         });
         grp.links.forEach(l => {
           const first = l.lanes[0], last = l.lanes[l.lanes.length - 1], parts = [[]]; let label = null;
-          const add = (x, at) => parts[parts.length - 1].push([left + x, at]);
-          const leave = rowY[(first.level - 1) / 2] + K.boxH, arrive = rowY[(last.level + 1) / 2];
+          const add = (x, at, turn) => parts[parts.length - 1].push([left + x, at, turn]);
+          const turnAt = (zoneTop, track) => zoneTop + K.corner + (track || 0) * K.trackGap;
+          const leave = rowY[(first.level - 1) / 2] + boxH, arrive = rowY[(last.level + 1) / 2];
+          let turn = null;   // where the arrow turns in the zone it crosses next
           add(first.from, leave); add(first.from, leave + K.stub);
           l.lanes.forEach(lane => {
             if (lane.level % 2) {   // in a gap: straight through the label row, broken where the label is
               const gap = (lane.level - 1) / 2, top = labelY[gap];
-              add(lane.x, top);
+              add(lane.x, top, turnAt(rowY[gap] + boxH + K.stub, lane.above));
               if (lane.text) { label = { x: left + lane.x, y: top + K.labelH / 2 + K.baseline, text: lane.text }; parts.push([]); }
               if (labelH[gap]) add(lane.x, top + labelH[gap]);
-            } else { add(lane.x, rowY[lane.level / 2] - K.stub); add(lane.x, rowY[lane.level / 2] + K.boxH + K.stub); }   // past a row of boxes
+              turn = turnAt(top + labelH[gap], lane.below);
+            } else { add(lane.x, rowY[lane.level / 2] - K.stub, turn); add(lane.x, rowY[lane.level / 2] + boxH + K.stub); }   // past a row of boxes
           });
-          add(last.into, arrive - K.stub); add(last.into, arrive);
+          add(last.into, arrive - K.stub, turn); add(last.into, arrive);
           if (l.up) parts.reverse().forEach(part => part.reverse());
-          out.arrows.push({ from: l.a, paths: parts.map(curved), label });
+          out.arrows.push({ from: l.a, paths: parts.map(cornered), label });
         });
         left += grp.width;
       });
-      y = rowY[rows - 1] + K.boxH + K.bandGap;
+      y = rowY[rows - 1] + boxH + K.bandGap;
     });
     out.height = Math.round(Math.max(2 * K.edge, y - K.bandGap + K.edge));
     return out;
@@ -489,12 +533,17 @@
   /* Draws what flowLayout placed: the boxes, each arrow in its caller's colour with its head at the callee, then the labels. No line
      runs behind a label: an arrow stops above its label and goes on under it. */
   function flowDiagram(nodes, edges) {
-    const K = FLOW, L = flowLayout(nodes, edges, PHONE.matches ? K.phoneW : K.maxW), svg = svgRoot(), colOf = v => color(nodes[v].color, v);
-    L.boxes.forEach(b => box(svg, b.x, b.y, L.boxW, K.boxH, nodes[b.node].name, nodes[b.node].sub, colOf(b.node)));
-    L.arrows.forEach(a => a.paths.forEach((d, i) => svg.append(sv('path', { d, fill: 'none', stroke: colOf(a.from), 'stroke-width': 3, 'marker-end': i === a.paths.length - 1 ? markerFor(colOf(a.from)) : null }))));
+    const K = FLOW, L = flowLayout(nodes, edges, PHONE.matches ? K.phoneW : K.maxW), svg = svgRoot(K.head), colOf = v => color(nodes[v].color, v);
+    L.boxes.forEach(b => {
+      const n = nodes[b.node], sub = labelOf(n.sub), mid = b.x + b.w / 2;
+      frame(svg, b.x, b.y, b.w, L.boxH, colOf(b.node));
+      svg.append(sv('text', { x: mid, y: b.y + (sub ? 24 : L.boxH / 2 + 5.5), 'text-anchor': 'middle', class: 'title' }, n.name));
+      if (sub) svg.append(sv('text', { x: mid, y: b.y + 44, 'text-anchor': 'middle', class: 'sub' }, sub));
+    });
+    L.arrows.forEach(a => a.paths.forEach((d, i) => svg.append(sv('path', { d, fill: 'none', stroke: colOf(a.from), 'stroke-width': LINE, 'marker-end': i === a.paths.length - 1 ? markerFor(colOf(a.from)) : null }))));
     L.arrows.forEach(a => { if (a.label) svg.append(sv('text', { x: px(a.label.x), y: px(a.label.y), 'text-anchor': a.label.anchor || 'middle', class: 'arrow' }, a.label.text)); });
     fit(svg, L.width, 0, L.height);
-    svg.setAttribute('class', 'flow');   // centred in its figure (style.css)
+    svg.setAttribute('class', 'flow');   // centred in its figure, with its own text sizes (style.css)
     return svg;
   }
 
@@ -508,7 +557,7 @@
     steps.forEach((st, i) => {
       const x1 = cx[st.from], x2 = cx[st.to]; if (x1 == null || x2 == null) return;
       const y = TOP + i * STEP; const col = cx['#' + st.from]; const dir = x2 > x1 ? 1 : -1;
-      svg.append(sv('line', { x1: x1 + dir * 4, y1: y, x2: x2 - dir * 12, y2: y, stroke: col, 'stroke-width': 3, 'marker-end': markerFor(col), 'stroke-dasharray': st.reply ? '8 6' : null }));
+      svg.append(sv('line', { x1: x1 + dir * 4, y1: y, x2: x2 - dir * 12, y2: y, stroke: col, 'stroke-width': LINE, 'marker-end': markerFor(col), 'stroke-dasharray': st.reply ? '8 6' : null }));
       const mx = (x1 + x2) / 2; label(svg, mx, y - 12, st.label || '');
       if (st.value) label(svg, mx, y + 28, st.value, 'sub');
     });
@@ -527,7 +576,7 @@
     roots.forEach(r => walk(r, n => {
       const x = 20 + n._d * DX, y = 20 + n._y; const col = color(n.color, n._d);
       box(svg, x, y, W, H, n.name, n.sub, col); bottom = Math.max(bottom, y + H);
-      (n.children || []).forEach(c => { const cy = 20 + c._y + H / 2; svg.append(sv('path', { d: `M${x + W},${y + H / 2} L${x + W + 30},${y + H / 2} L${x + W + 30},${cy} L${x + DX},${cy}`, fill: 'none', stroke: col, 'stroke-width': 3, 'marker-end': markerFor(col) })); });
+      (n.children || []).forEach(c => { const cy = 20 + c._y + H / 2; svg.append(sv('path', { d: `M${x + W},${y + H / 2} L${x + W + 30},${y + H / 2} L${x + W + 30},${cy} L${x + DX},${cy}`, fill: 'none', stroke: col, 'stroke-width': LINE, 'marker-end': markerFor(col) })); });
     }));
     fit(svg, (depth + 1) * DX + 20, 0, bottom + 20);
     return svg;
