@@ -103,7 +103,7 @@ header.top+section>h2{margin-top:36px}
 .legend .v{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .sw{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
 .sw i{display:inline-block;width:18px;height:18px;border-radius:5px;border:2px solid var(--border)}
-.sw.edge i{background:var(--tile);border-left-width:6px}
+.sw.edge i{background:var(--tile)}
 .codekey{display:inline-flex;flex-wrap:wrap;gap:6px 10px;background:var(--code-bg);color:var(--code-plain);padding:6px 12px;border-radius:8px;font:400 15px var(--font-mono)}
 
 /* Panels: Key and Settings. A centered panel on wide screens, a bottom sheet on phones */
@@ -123,13 +123,13 @@ html.sheet-open{overflow:hidden}
 .hl-num{background:var(--hl-num);color:var(--hl-num-ink)}
 .hl-key{background:var(--hl-key);color:var(--hl-key-ink)}
 
-/* Tiles: colored border only */
+/* Tiles: a thin border in the tile's color on every side, square corners; no wider edge on any side */
 /* Tiles share a row at 380px or more each; a tile left alone on its row fills it, a code tile always takes the whole row */
 .tiles{display:flex;flex-wrap:wrap;gap:18px;margin:14px 0}
 .tiles .tile{flex:1 1 380px}
 .tiles.stack .tile,.tiles .tile.wide{flex-basis:100%}
 .tile .path{font:400 15px var(--font-mono);margin:0 0 8px;word-break:break-word;overflow-wrap:anywhere}
-.tile{background:var(--tile);border:1px solid var(--tile-color,var(--border));border-left:5px solid var(--tile-color,var(--border));border-radius:10px;padding:14px 18px;min-width:0;container-type:inline-size}
+.tile{background:var(--tile);border:1px solid var(--tile-color,var(--border));padding:14px 18px;min-width:0;container-type:inline-size}
 .tile h3{font-size:20px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tile h3 .right{margin-left:auto;display:inline-flex;gap:8px;flex-wrap:wrap}
 /* in a narrow tile the pills take a row of their own under the heading instead of wrapping one by one */
@@ -153,9 +153,9 @@ html.sheet-open{overflow:hidden}
 .fold.bar .act{color:var(--link-ink)}
 .fold.brief ul{margin:0;padding:12px 18px 14px 40px}
 .fold.brief li{margin:4px 0}
-/* Tests and Other files: one row per file, a 5px left edge in the module's color; name, chips, note and pills on a line, the path under it */
+/* Tests and Other files: one row per file; name, chips, note and pills on a line, the path under it */
 .rows{list-style:none;margin:0;padding:0}
-.rows>.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 16px;border-left:5px solid var(--tile-color,var(--border));min-width:0}
+.rows>.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 16px;min-width:0}
 .rows>.row+.row{border-top:1px solid var(--border)}
 .rows .name{font-weight:700;font-size:18px;overflow-wrap:anywhere}
 .rows .right{margin-left:auto;display:inline-flex;flex-wrap:wrap;gap:8px}
@@ -171,6 +171,8 @@ html.sheet-open{overflow:hidden}
 /* Code */
 pre{background:var(--code-bg);color:var(--code-plain);font:400 16px/1.8 var(--font-mono);letter-spacing:.02em;padding:14px 18px;border-radius:8px;overflow:auto;margin:10px 0;border-left:5px solid var(--edge,transparent)}
 pre code{font:inherit}
+/* a code block inside a tile or a file row has no edge of its own: the tile's border carries the color */
+.tile pre,.rows pre{border-left:0}
 .kw{color:var(--kw);font-weight:700}.ty{color:var(--type)}.fn{color:var(--call)}.st{color:var(--str)}.nm{color:var(--num)}.cm{color:var(--cmt)}
 /* Long lines wrap, never scroll: indent from --i, wrapped part hangs 2ch further in.
    Added and changed lines: a diff-style gutter sign and a thin bar in the line's color over a faint tint; token colors stay */
@@ -196,9 +198,9 @@ td.yes{color:var(--add);font-weight:700}td.no{color:var(--del);font-weight:700}
 
 /* Module × layer grid */
 .grid{display:grid;gap:10px;margin:12px 0}
-.grid .head{font-weight:700;font-size:16px;text-align:center;padding:8px;border-radius:8px;background:var(--tile);border:1px solid var(--border);border-top:4px solid var(--col,var(--border));min-width:0;overflow-wrap:anywhere}
+.grid .head{font-weight:700;font-size:16px;text-align:center;padding:8px;background:var(--tile);border:1px solid var(--border);border-top:4px solid var(--col,var(--border));min-width:0;overflow-wrap:anywhere}
 .grid .side{font-weight:700;font-size:16px;padding:8px;display:flex;align-items:center}
-.grid .cell{word-break:break-word;overflow-wrap:anywhere;background:var(--tile);border:1px solid var(--col,var(--border));border-left:4px solid var(--col,var(--border));border-radius:8px;padding:10px 12px;font:var(--cell-weight) var(--cell-size)/1.7 var(--cell-font);letter-spacing:var(--cell-spacing);min-height:52px}
+.grid .cell{word-break:break-word;overflow-wrap:anywhere;background:var(--tile);border:1px solid var(--col,var(--border));padding:10px 12px;font:var(--cell-weight) var(--cell-size)/1.7 var(--cell-font);letter-spacing:var(--cell-spacing);min-height:52px}
 .grid .cell.empty{background:transparent;border:1px dashed var(--border)}
 .grid .cell div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:3px 0}
 .grid .cell .pill{font-size:15px;padding:2px 10px}

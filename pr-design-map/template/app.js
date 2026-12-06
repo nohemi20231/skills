@@ -662,7 +662,7 @@
   /* a file as one list row: name, chips, the change note and the pills on one line; the path, note lines and code (closed) under it */
   function fileRow(f) {
     const n = note(f); const mod = moduleOf(n);
-    const row = h('li', { class: 'row' }); if (mod) row.style.setProperty('--tile-color', color(mod.color));
+    const row = h('li', { class: 'row' });
     row.append(h('span', { class: 'name' }, fileName(f, n)), ...fileChips(f, n));
     if (n.change) row.append(h('span', { class: 'change' }, n.change));
     row.append(filePills(f), h('p', { class: 'muted path' }, f.path));
