@@ -39,6 +39,7 @@
   /* A design page shows a design that has no pull request yet: files.json carries `design` facts in place of `pr` and no files.
      build.sh refuses any other mix, so FACTS is the one or the other. */
   const DESIGN = M.design || null, FACTS = DESIGN || M.pr;
+  const PAGE_NOUN = DESIGN ? 'design' : 'PR';   // what the page is about, in a label
   const pageTitle = () => DESIGN ? `${M.app} Design: ${DESIGN.name}` : `${M.app} Design Map: PR #${M.pr.number}`;
   const pageTag = () => DESIGN ? DESIGN.name : `PR #${M.pr.number}`;
   const headSha = () => String(FACTS.head || '');
@@ -597,6 +598,27 @@
     btn.onclick = () => { const now = fold.classList.toggle('open'); btn.setAttribute('aria-expanded', String(now)); act.textContent = now ? 'Hide ▴' : 'Show ▾'; };
     return fold;
   }
+  /* Sections copied from the previous map (`carried: true`) show what this PR did not change. They follow the PR's own sections under
+     one fold bar, closed at first; each keeps its heading, and the sidebar and the section picker list the fold as one entry.
+     The file tiles are always this PR's, so a flag on them is ignored. */
+  const CARRIED_ID = 'not-changed', NEVER_CARRIED = ['file-tiles'];
+  const isCarried = s => !!s.carried && !NEVER_CARRIED.includes(s.type);
+  const carriedTitle = () => `Not changed in this ${PAGE_NOUN}`;
+  /* the fold as a list, empty when the map carries nothing, so its callers spread it and never test for it */
+  function carriedFold(carried) {
+    const count = `${carried.length} section${carried.length > 1 ? 's' : ''}`;
+    const fold = h('section', { id: CARRIED_ID, class: 'carried-sections' }, foldTile(`${carriedTitle()} · ${count}`, 'carried', carried.map(section), false));
+    return carried.length ? [fold] : [];
+  }
+  /* A folded section has no place on the page to scroll to: a link to the fold, or to a section inside it, opens the fold first. */
+  const foldAround = el => el.querySelector(':scope > .fold.carried') || el.closest('.fold.carried');
+  const openFold = fold => fold.classList.contains('open') || fold.querySelector('.fold-btn').click();
+  function reveal(id) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    [foldAround(target)].filter(Boolean).forEach(openFold);
+    target.scrollIntoView();
+  }
   /* a diagram sits in a "Diagram" fold tile, open at first. The figure scrolls sideways at a readable size; a "Swipe sideways" line shows while it overflows.
      The section's caption, when it has one, sits under the figure and folds with it */
   const fig = (svg, caption) => {
@@ -710,10 +732,12 @@
     if (rest.length) out.push(fileList('Other files', rest));
     return out;
   }
+  /* the changed-files grid is this PR's: a carried `modules` section is drawn without it, and the file tiles show the changed files */
+  const changedGrid = s => (isCarried(s) || !files().length) ? null : [h('h3', {}, 'New and modified in this PR'), filesGrid()];
   const RENDER = {
     sequence: s => [fig(sequenceDiagram(s), s.caption), s.table ? table(s.table) : null],
     json: s => h('div', { class: 'tiles' + (s.stack ? ' stack' : '') }, (s.items || []).map((it, i) => tile({ title: it.title, json: it.value, unknown: it.unknown, lines: it.lines, color: it.color }, i))),
-    modules: s => [fig(flowDiagram(M.modules || [], s.edges), s.caption), s.table ? table(s.table) : null, files().length ? [h('h3', {}, 'New and modified in this PR'), filesGrid()] : null],
+    modules: s => [fig(flowDiagram(M.modules || [], s.edges), s.caption), s.table ? table(s.table) : null, changedGrid(s)],
     hub: s => [fig(hubDiagram(s), s.caption), s.table ? table(s.table) : null],
     tree: s => fig(treeDiagram(s.roots || []), s.caption),
     table: s => table(s),
@@ -754,7 +778,7 @@
   /* under 1400px: a sticky bar with a section picker, Key and Settings */
   function topbar(secs) {
     const sel = h('select', { class: 'jump', 'aria-label': 'Jump to section' }, h('option', { value: '' }, 'Sections'), secs.map(([id, t]) => h('option', { value: id }, t)));
-    sel.onchange = () => { const t = sel.value && document.getElementById(sel.value); if (t) t.scrollIntoView(); };
+    sel.onchange = () => reveal(sel.value);
     return h('div', { class: 'topbar' }, h('div', { class: 'bar-in' }, h('span', { class: 'jump-wrap' }, sel), h('span', { class: 'tools' }, toolBtn('Key', 'sheet-key'), toolBtn(h('span', { class: 'ico', 'aria-hidden': 'true' }, '⚙'), 'sheet-settings', 'Settings'))));
   }
   /* 1400px and wider: a sticky sidebar with the section list, Key and Settings */
@@ -827,13 +851,15 @@
     const root = document.getElementById('map'); root.innerHTML = '';
     document.documentElement.setAttribute('data-app', M.app || ''); document.documentElement.setAttribute(DESIGN ? 'data-design' : 'data-pr', DESIGN ? DESIGN.name : M.pr.number); document.documentElement.setAttribute('data-head', headSha());
     document.title = pageTitle();
-    const shown = shownSections(), secs = shown.map((s, i) => [secId(s, i), s.title || '']);
-    root.append(header(), ...shown.map(section));
+    const shown = shownSections().map((s, i) => ({ ...s, id: secId(s, i) })), own = shown.filter(s => !isCarried(s)), fold = carriedFold(shown.filter(isCarried));
+    const secs = own.map(s => [s.id, s.title || '']).concat(fold.map(el => [el.id, carriedTitle()]));
+    root.append(header(), ...own.map(section), ...fold);
     const layout = root.parentElement; layout.insertBefore(sidebar(secs), root); layout.parentElement.insertBefore(topbar(secs), layout);
     const backdrop = h('div', { class: 'backdrop', hidden: '' }); backdrop.onclick = closeSheets;
     document.body.append(backdrop, sheet('sheet-key', 'Key', legend()), sheet('sheet-settings', 'Settings', settings()));
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
     highlightProse(root); initTheme(); spy(secs);
+    window.addEventListener('hashchange', () => reveal(location.hash.slice(1))); reveal(location.hash.slice(1));
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', main) : main();
 })();
