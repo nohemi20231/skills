@@ -17,6 +17,7 @@ Report counts, dates, session ids and model names. Never print message text.
 
 ## Limits, state them with every report
 - "0 switch events" is not proof none happened: Claude Code does not document how a switch is written to its session logs.
+- The hook also records switches the user makes and models restored on resume; `source` tells them apart. Identical switches in one session on one day are saved once.
 - Only Claude Code session logs on this computer. claude.ai chats and other machines are not counted.
 - Token counts come from the logs on disk at each run; rows already saved are kept.
 
