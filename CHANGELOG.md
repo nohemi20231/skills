@@ -4,6 +4,7 @@ Versions are git tags `vX.Y.Z` on `main`; pushing a tag also runs the **Sync ski
 How to pick the number and cut a release: "Releasing a change" in the [README](README.md#releasing-a-change).
 
 ## Unreleased
+- `research-approve-build-verify`: in Claude Code, the three Phase 1 research agents launch with `model: opus`, where they inherited the session's model. `qa-verifier` and the other launches keep the session's model.
 - `model-switch-log`: new skill. It keeps preferred model names, model switches and tokens per model in a local SQLite file, with optional settings in a `.env` file.
 - `research-approve-build-verify`: in the red step, a `void` stub is checked on the state the call should change, or, when the call on one of your own ports is the behavior, with Mockito `verify` on a mock of that port and the exact argument. No class is written only to record calls, as the `tdd` skill says since design-skills 1.7.0; the recording fake is gone from the sentence.
 - `pr-design-map`: plainer tiles in the default template. A tile has a thin border in its color on every side and square corners, where it had a 5px left edge and round corners; the cells of the "New and modified" grid follow, a file row and a code block inside a tile lose their left edge, and the module swatches in the Key panel are plain outlined squares.
