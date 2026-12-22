@@ -1,0 +1,7 @@
+{
+  "name": "model-switch-log",
+  "version": "1.0.0",
+  "description": "Records Claude Code model switches and tokens per model in a local database and keeps preferred model names.",
+  "license": "Apache-2.0",
+  "keywords": ["models", "tokens", "usage", "claude-code"]
+}
