@@ -51,3 +51,19 @@ def save_name(settings, family, name):
 def session_line(settings):
     changed = [f"{family}={name}" for family, name in names(settings).items() if name != DEFAULT_NAMES.get(family)]
     return "Preferred models for agents: " + ", ".join(changed) if changed else ""
+
+
+def record_switch(settings, stream, timestamp):
+    return None
+
+
+def collect(settings, root):
+    return None
+
+
+def switches(settings):
+    return None
+
+
+def token_totals(settings):
+    return None
