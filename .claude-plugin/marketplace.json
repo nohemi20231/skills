@@ -6,6 +6,11 @@
   },
   "plugins": [
     {
+      "name": "model-switch-log",
+      "source": "./model-switch-log",
+      "description": "Records Claude Code model switches and tokens per model in a local database and keeps preferred model names."
+    },
+    {
       "name": "pr-design-map",
       "source": "./pr-design-map",
       "description": "Builds a visual, color-coded, dyslexia-friendly design map of a pull request: diagrams, JSON, type hierarchies and a tile per file."
