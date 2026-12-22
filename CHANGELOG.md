@@ -4,6 +4,7 @@ Versions are git tags `vX.Y.Z` on `main`; pushing a tag also runs the **Sync ski
 How to pick the number and cut a release: "Releasing a change" in the [README](README.md#releasing-a-change).
 
 ## Unreleased
+- `spelling-and-pronunciation`: new skill. It keeps a list of words that must be written one way and said one way, in a local file (`~/.config/spelling-and-pronunciation/words.md`), and applies it to what the agent writes, to dictated input and call transcripts, and to replies read aloud.
 - `research-approve-build-verify`: in Claude Code, the three Phase 1 research agents launch with `model: opus`, where they inherited the session's model. `qa-verifier` and the other launches keep the session's model.
 - `model-switch-log`: new skill. It keeps preferred model names, model switches and tokens per model in a local SQLite file, with optional settings in a `.env` file.
 - `research-approve-build-verify`: in the red step, a `void` stub is checked on the state the call should change, or, when the call on one of your own ports is the behavior, with Mockito `verify` on a mock of that port and the exact argument. No class is written only to record calls, as the `tdd` skill says since design-skills 1.7.0; the recording fake is gone from the sentence.
