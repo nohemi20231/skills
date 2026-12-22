@@ -2,3 +2,8 @@
 
 # Third-party skills are used locally, not published here. See THIRD_PARTY_SKILLS.md.
 test-driven-development/
+
+# Personal settings and data never belong here.
+.env
+*.db
+__pycache__/

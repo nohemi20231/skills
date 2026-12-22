@@ -24,6 +24,9 @@ jobs:
       - name: sync/targets.yml is valid
         run: bash sync/scripts/targets-matrix.sh sync/targets.yml
 
+      - name: Model switch log tests
+        run: python3 -m unittest discover -s model-switch-log/tests
+
       - name: Copilot plugin check tests
         run: bash ci/tests/check-copilot-plugins.test.sh
 
