@@ -19,6 +19,11 @@
       "name": "research-approve-build-verify",
       "source": "./research-approve-build-verify",
       "description": "Adds a feature to an existing app: parallel read-only research, design approval gate, TDD build, fresh-context QA, evidence report."
+    },
+    {
+      "name": "spelling-and-pronunciation",
+      "source": "./spelling-and-pronunciation",
+      "description": "Keeps a local list of words with a fixed spelling and a fixed way of being said, and applies it to what the agent writes and to replies read aloud."
     }
   ]
 }

@@ -1,0 +1,7 @@
+{
+  "name": "spelling-and-pronunciation",
+  "version": "1.0.0",
+  "description": "Keeps a local list of words with a fixed spelling and a fixed way of being said, and applies it to what the agent writes and to replies read aloud.",
+  "license": "Apache-2.0",
+  "keywords": ["spelling", "pronunciation", "voice", "dictation", "names"]
+}

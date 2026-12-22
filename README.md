@@ -4,6 +4,7 @@ Agent skills for Claude Code and GitHub Copilot, one folder per skill, each with
 
 | Skill | What it does |
 |---|---|
+| `spelling-and-pronunciation/` | Keeps a list of words with a fixed spelling and a fixed way of being said (names, product words), and applies it to what the agent writes and to replies read aloud. The list is a file on your computer, never in a repo. |
 | `model-switch-log/` | Records Claude Code model switches and tokens per model in a local database, and keeps preferred model names. Works with no setup. |
 | `research-approve-build-verify/` | Adds a feature to an existing app: parallel read-only research, design approval gate, TDD build, fresh-context QA, evidence report. |
 | `pr-design-map/` | Builds a visual, color-coded, dyslexia-friendly design map of a pull request: diagrams, JSON, type hierarchies, a tile per file with line counts and links to the changes. A fixed template renders a `map.json` the agent writes plus a `files.json` derived from git; two looks are kept (the default and the classic first version). |
