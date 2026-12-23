@@ -213,6 +213,16 @@ Skills loaded: research-approve-build-verify, clean-code, tdd
 
 Then one PR per slice, with one line in the change log and a design map (`pr-design-map`, when that skill is installed; otherwise the architecture diagram from the approved proposal goes in the PR description). Clean-up of code the slice touches, including what falls out of the review, stays in this PR when the same suite guards it; any other refactor is its own slice (see the top of this skill).
 
+## Phase 7: After the merge
+
+A slice is not finished at the merge. When the PR is merged while the session is open, by the user or by this session (a session merges its own PR only when the user has said in words that it may), do this in the same session without being asked:
+
+1. Confirm the merge where the change lands (`gh pr view <n> --json state,mergedAt`), not from a success message.
+2. When the `agent-grade-and-learn` skill is installed and a commit of the PR touched `src/` or `scripts/`, grade the PR as that skill says. The grader is one fresh agent that did not build the PR: this session gathers the material and launches it, and never scores its own work or changes what the grader returns.
+3. Say in one line what was graded, or why nothing was: the skill is not installed, or no commit touched `src/` or `scripts/`.
+
+A session that ends before the merge writes in its Phase 6 report that the PR is not graded yet.
+
 ## Rules throughout
 
 - Never put real secrets, credentials or production data in prompts, tests or fixtures.
