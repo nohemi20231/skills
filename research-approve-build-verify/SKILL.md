@@ -1,6 +1,6 @@
 ---
 name: research-approve-build-verify
-description: Use when adding a feature to an existing app or service: parallel read-only research, design approval gate, TDD implementation, fresh-context QA, evidence report.
+description: Use when adding a feature that touches several files, modules or services of a codebase that already works. Not for a one-line fix, a config tweak or a small isolated change, which a single agent does with TDD (the tdd skill, when installed). Runs parallel read-only research, a design approval gate, a TDD build, fresh-context QA and an evidence report.
 ---
 
 # Research, Approve, Build, Verify
