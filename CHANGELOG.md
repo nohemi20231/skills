@@ -4,6 +4,7 @@ Versions are git tags `vX.Y.Z` on `main`; pushing a tag also runs the **Sync ski
 How to pick the number and cut a release: "Releasing a change" in the [README](README.md#releasing-a-change).
 
 ## Unreleased
+- `research-approve-build-verify`: a new Phase 7, "After the merge". When the PR is merged while the session is open, the session confirms the merge and, when `agent-grade-and-learn` is installed and a commit touched `src/` or `scripts/`, grades the PR with one fresh grader without being asked. A session that ends before the merge says in its report that the PR is not graded yet. The phase also states that a session merges its own PR only when the user has said in words that it may.
 - `spelling-and-pronunciation`: new skill. It keeps a list of words that must be written one way and said one way, in a local file (`~/.config/spelling-and-pronunciation/words.md`), and applies it to what the agent writes, to dictated input and call transcripts, and to replies read aloud.
 - `research-approve-build-verify`: in Claude Code, the three Phase 1 research agents launch with `model: opus`, where they inherited the session's model. `qa-verifier` and the other launches keep the session's model.
 - `model-switch-log`: new skill. It keeps preferred model names, model switches and tokens per model in a local SQLite file, with optional settings in a `.env` file.
