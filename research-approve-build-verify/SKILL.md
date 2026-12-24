@@ -40,13 +40,13 @@ A project may keep lessons from earlier PRs. Every code change reads them, each 
 | `design` | before the proposal | Phase 1 |
 | `code` | before the first code edit | Phase 3 |
 | `tests` | before a test is written or changed | Phase 3 |
-| `checks` | before the PR opens | Phase 6 |
+| `checks` | before the PR opens, and before the QA when one runs | Phase 4 |
 
-- **With the `agent-grade-and-learn` skill installed**, print a section with its script, and do not open the lessons file whole: `python3 -I <that skill's folder>/scripts/lessons_for.py code tests`. When that script is not there, the installed copy is older than the sections: follow that skill's own Recall mode.
-- **With another lessons file**, search it at each step for the behavior and the files being changed, and read only the lessons that match.
+- **With the `agent-grade-and-learn` skill installed**, print a section with its script, and do not open the lessons file whole: `python3 -I <that skill's folder>/scripts/lessons_for.py code tests`. When that script is not there, the installed copy is older than the sections: read its lessons once, before the first edit, a quick fix included, and leave the `Lesson sections read:` line out.
+- **With another lessons file**, search it at each step for the behavior and the files being changed, and read only the lessons that match. The first line then names the steps at which you searched.
 - **With no lessons**, write `Lesson sections read: none` and `Lessons used: none` in the PR description and go on.
 
-Follow the lessons that match the change. The PR description says what was read and what was followed, one line each. A grader reads both, so name only sections that were read and lessons that were followed, those of the design included:
+Follow the lessons that match the change. The PR description says what was read and what was followed, one line each. A grader reads both, so name only sections that were read and lessons that were followed, those of the design included. When nothing matched, the second line reads `Lessons used: none matched`, with the words you searched for when you searched. "None looked up" is not an answer: look before the PR opens.
 
 ```
 Lesson sections read: code, tests, checks
@@ -194,14 +194,16 @@ Stay within the approved design. If implementation reveals the design will not w
 
 ## Phase 4: Independent QA with fresh context
 
-Launch the `qa-verifier` agent (see Agents), which has not seen the implementation reasoning. Give it only the feature request, the approved design, the `code` and `tests` lessons the build followed, the diff and the checks below. Ask it first to confirm what it is looking at: the branch is the proposal's **Branch**, and the diff starts at the proposal's **Base** commit. When it does not, its report opens with the commits in between, because a `path:line` in the proposal may then point at other code. Then ask it to verify and report pass, fail or not verified, with evidence, for each:
+First read the `checks` lessons (see "Kept lessons") and do what the matching ones ask, so the QA sees the result.
+
+Launch the `qa-verifier` agent (see Agents), which has not seen the implementation reasoning. Give it only the feature request, the approved design, the lessons the build followed, the diff and the checks below. Ask it first to confirm what it is looking at: the branch is the proposal's **Branch**, and the diff starts at the proposal's **Base** commit. When it does not, its report opens with the commits in between, because a `path:line` in the proposal may then point at other code. Then ask it to verify and report pass, fail or not verified, with evidence, for each:
 
 1. Existing behavior still works (regression): run the existing test suites for affected modules and services.
 2. The new feature path is covered by tests that actually exercise it.
 3. API contracts are unchanged for existing consumers, or changes are backward compatible.
 4. Docs, API specs and the manual test matrix agree with each other and with the code.
 5. The implementation matches the approved architecture diagram.
-6. The proposal's "Lessons used" list was followed, and so were the `code` and `tests` lessons in the brief.
+6. The proposal's "Lessons used" list was followed, and so were the other lessons in the brief.
 7. Tests use an injected clock, no sleeps and no test-only overloads; no value, call or step is copied three times. Every new or changed test follows the project's test-style rules (in `CLAUDE.md` or equivalent), when it has them.
 8. Red came first: every `feat`/`fix` commit is preceded by a `test` commit; at that `test` commit the new test compiles and the runner reports a failure (`AssertionError`), not an error, and the commit's production lines are stub signatures, field or constant declarations, and default returns (`return null;`, `return 0;`, `return false;`, an empty `void` body) only. Check at least three cycles, each in a temporary copy of its `test` commit. Stubs are gone: across every `test` commit, not only the sampled ones, `git diff <base>..HEAD` (with `<base>` from the proposal's Base line) adds no `return null;`, and no stub method still has its `test` commit's body at HEAD.
 
@@ -213,7 +215,7 @@ Fix only failures the QA agent confirmed with evidence. Do not chase speculative
 
 ## Phase 6: Report
 
-Before the PR opens, read the `checks` lessons (see "Kept lessons") and do what the matching ones ask. Then write a short report:
+Write a short report:
 
 - What changed, file by file, in one line each
 - Validation evidence: commands run, test counts, pass/fail results, whether the agents ran by name or through the fallback, and what the nothing-changed check found
