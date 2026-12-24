@@ -9,6 +9,8 @@ A workflow for adding a feature to a codebase that already works and must keep w
 
 Skip this workflow for one-line fixes, config tweaks or small isolated changes; use a single agent with TDD instead. Use it when the feature touches several files, modules or services. Docs-only PRs skip the workflow but not the check: before merge, one fresh `read-only-analyst` (see Agents) compares every claim in the docs with the code, and the author never merges its own unchecked docs PR. Every PR, these included, gets its design map (`pr-design-map`).
 
+Skipping the workflow does not skip the kept lessons. A quick fix has no design, so it reads the lessons for the code, the tests and the checks before the PR, each at its own step, and writes the two lesson lines in the PR description (see "Kept lessons").
+
 Prefer small slices. When a proposal touches several modules or would add thousands of lines, propose splitting it into PRs that each deliver one behavior. When research shows the ask needs a refactor first (the check in the `refactor-proposal` skill), that refactor is its own slice, one PR per item in its "What changes" list, before the feature slice. A refactor slice pins behavior first: the validation table (`refactor-proposal`, "Automate the validation") is committed as `test(<module>): pin ...`, and each pinned test is shown able to fail (`tdd`, "Pinning code that already works"). Then come `refactor(<module>): ...` commits with the suite green. In place of QA check 8, QA checks that the pin commit comes before the first `refactor` commit and that no pinned expected value changes after it.
 
 ## Phase 0: Sync (two minutes, every session)
@@ -28,6 +30,28 @@ The SC ids come from the `design-rulebook` skill. When it is installed, its text
 - **SC-6 Process fits risk.** Default is the light loop: research, a one-screen proposal, the scope check, TDD, one QA pass, a PR with its design map. Full process (ADR, contract logs) only for a new module or service, a change to a contract between modules, or a new outside service.
 - **SC-7 Ask-list.** Ask the user only about money (a new paid service, or more than $5/month added), anything hard to undo (deleting data, registrations, external accounts), a request that would exceed twice the slice cap, or behaviour that notifies the user more often or changes what happens to their data.
 - **SC-9 Size.** Each PR reports production, test and doc lines and open items. Flag docs growing faster than code, or open items rising three PRs in a row.
+
+## Kept lessons
+
+A project may keep lessons from earlier PRs. Every code change reads them, each one at the step that has to follow it:
+
+| Section | Read it | Here |
+|---|---|---|
+| `design` | before the proposal | Phase 1 |
+| `code` | before the first code edit | Phase 3 |
+| `tests` | before a test is written or changed | Phase 3 |
+| `checks` | before the PR opens, and before the QA when one runs | Phase 4 |
+
+- **With the `agent-grade-and-learn` skill installed**, print a section with its script, and do not open the lessons file whole: `python3 -I <that skill's folder>/scripts/lessons_for.py code tests`. When that script is not there, the installed copy is older than the sections: read its lessons once, before the first edit, a quick fix included, and leave the `Lesson sections read:` line out.
+- **With another lessons file**, search it at each step for the behavior and the files being changed, and read only the lessons that match. The first line then holds the names from the table for the steps at which you searched.
+- **With no lessons**, write `Lesson sections read: none` and `Lessons used: none` in the PR description and go on.
+
+Follow the lessons that match the change. The PR description says what was read and what was followed, one line each. A grader reads both, so name only sections that were read and lessons that were followed, those of the design included. When nothing matched, the second line reads `Lessons used: none matched`, with the words you searched for when you searched. "None looked up" is not an answer: look before the PR opens.
+
+```
+Lesson sections read: code, tests, checks
+Lessons used: L-015, L-050
+```
 
 ## Agents
 
@@ -73,7 +97,7 @@ The check does not see a push, a change outside the repository, or a change to a
 
 ## Phase 1: Parallel read-only research
 
-First recall lessons: if the project keeps a file of lessons from earlier PRs (for example the kept lessons of an `agent-grade-and-learn` store, when that skill is installed), search it for the feature's domain words and the modules it touches, and give the matching lessons to every subagent below. If there is no lessons file, write "Lessons used: none kept for this project" in the proposal and continue.
+First read the `design` lessons (see "Kept lessons") and give the ones that match the feature's domain and the modules it touches to every subagent below. If the project keeps no lessons, write "Lessons used: none kept for this project" in the proposal and continue.
 
 Before editing anything, launch three `read-only-analyst` agents in parallel (see Agents), one per role below. They are read-only: they must not create, edit or delete files. Give each the feature request, its role and the points under it, and ask for a concise written report with file paths and line references. In Claude Code, launch these three with `model: opus` on the Agent call, through the fallback too; in another harness, leave the model alone.
 
@@ -153,7 +177,7 @@ Before showing it, run the `gatekeeper` (Job 4, scope check) on the proposal fil
 
 ## Phase 3: Implement with TDD
 
-After approval, build in red-green-refactor cycles, one row of the approved test plan per cycle (the `tdd` skill, when installed; the steps below are the rule either way). Never write several tests ahead of the code, and never write code for a row before its test has failed.
+After approval, build in red-green-refactor cycles, one row of the approved test plan per cycle (the `tdd` skill, when installed; the steps below are the rule either way). Never write several tests ahead of the code, and never write code for a row before its test has failed. Before the first cycle, read the `tests` and `code` lessons (see "Kept lessons") and follow the ones that match.
 
 1. **Red.** Write one test for the next row. When it names a type, method, field or constant that does not exist yet, add a stub so it compiles: a signature with the default body a Java IDE generates (`return null;` for an object, `return 0;` or `return false;` for a primitive, an empty body for `void`); replace a generated throw or `TODO()`. No line before the assertion calls a method on a stub's return value or unboxes it into a primitive (a stubbed builder in Arrange, `find(id).total()` in Act); Arrange builds new types with their constructors. Assert on the returned object itself (`assertThat(result).isEqualTo(...)`, or one field with `extracting(Order::total)` or `returns(5, Order::total)`; not `extracting` with several functions, `satisfies` or `matches`, which run their function on the `null`), so a `null` fails on the assertion and not with a `NullPointerException`. For a `void` stub, assert on the state the call should change; when the call it should make on one of your own ports is the behavior, check it with Mockito `verify` on a mock of that port, with the exact argument, and write no class only to record calls (`tdd`, "Test doubles"). A failed `verify` is an `AssertionError` too. A primitive stub already returns `0` or `false`, so a test that expects that value passes at once: take a row that expects another value first. A later row that expects the default may pass on its first run; show that it can fail (`tdd`, "Pinning code that already works", step 3). Run the test and confirm it fails on its assertion, not on a compile error or an exception. Commit the test with its stub as `test(<module>): ...`, so the red step is on record.
 2. **Green.** Write the least production code that makes that test pass, following the conventions the mapper found. Run the test, then the module's suite. Commit as `feat(<module>): ...` or `fix(<module>): ...`.
@@ -170,14 +194,16 @@ Stay within the approved design. If implementation reveals the design will not w
 
 ## Phase 4: Independent QA with fresh context
 
-Launch the `qa-verifier` agent (see Agents), which has not seen the implementation reasoning. Give it only the feature request, the approved design, the diff and the checks below. Ask it first to confirm what it is looking at: the branch is the proposal's **Branch**, and the diff starts at the proposal's **Base** commit. When it does not, its report opens with the commits in between, because a `path:line` in the proposal may then point at other code. Then ask it to verify and report pass, fail or not verified, with evidence, for each:
+First read the `checks` lessons (see "Kept lessons") and do what the matching ones ask, so the QA sees the result.
+
+Launch the `qa-verifier` agent (see Agents), which has not seen the implementation reasoning. Give it only the feature request, the approved design, the lessons the build followed, the diff and the checks below. Ask it first to confirm what it is looking at: the branch is the proposal's **Branch**, and the diff starts at the proposal's **Base** commit. When it does not, its report opens with the commits in between, because a `path:line` in the proposal may then point at other code. Then ask it to verify and report pass, fail or not verified, with evidence, for each:
 
 1. Existing behavior still works (regression): run the existing test suites for affected modules and services.
 2. The new feature path is covered by tests that actually exercise it.
 3. API contracts are unchanged for existing consumers, or changes are backward compatible.
 4. Docs, API specs and the manual test matrix agree with each other and with the code.
 5. The implementation matches the approved architecture diagram.
-6. The proposal's "Lessons used" list was followed.
+6. The proposal's "Lessons used" list was followed, and so were the other lessons in the brief.
 7. Tests use an injected clock, no sleeps and no test-only overloads; no value, call or step is copied three times. Every new or changed test follows the project's test-style rules (in `CLAUDE.md` or equivalent), when it has them.
 8. Red came first: every `feat`/`fix` commit is preceded by a `test` commit; at that `test` commit the new test compiles and the runner reports a failure (`AssertionError`), not an error, and the commit's production lines are stub signatures, field or constant declarations, and default returns (`return null;`, `return 0;`, `return false;`, an empty `void` body) only. Check at least three cycles, each in a temporary copy of its `test` commit. Stubs are gone: across every `test` commit, not only the sampled ones, `git diff <base>..HEAD` (with `<base>` from the proposal's Base line) adds no `return null;`, and no stub method still has its `test` commit's body at HEAD.
 
@@ -189,7 +215,7 @@ Fix only failures the QA agent confirmed with evidence. Do not chase speculative
 
 ## Phase 6: Report
 
-Write a short report:
+First do what the `checks` lessons ask for after the QA fixes, such as a last full test run. Then write a short report:
 
 - What changed, file by file, in one line each
 - Validation evidence: commands run, test counts, pass/fail results, whether the agents ran by name or through the fallback, and what the nothing-changed check found
@@ -200,7 +226,7 @@ Write a short report:
 
 The PR description carries a **Verified** section with this evidence: test commands and counts, plus any diff, sync or manual check run. A claim with no recorded check counts as unverified.
 
-The PR description also carries one line that names every skill loaded for the slice. A grader reads it from the PR, so it works for a build whose session logs are not on the grader's machine:
+The PR description carries the two lesson lines (see "Kept lessons"). It also carries one line that names every skill loaded for the slice. A grader reads it from the PR, so it works for a build whose session logs are not on the grader's machine:
 
 ```
 Skills loaded: research-approve-build-verify, clean-code, tdd
