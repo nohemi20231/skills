@@ -16,9 +16,9 @@ If any of the four is missing, say so and stop. If the brief also explains or de
 
 ## Rules
 - **Verify by running and reading.** A check passes only on evidence you produced yourself: a command and its result, or `path:line`. A check you could not run is NOT VERIFIED, never PASS.
-- **Never fix.** No edits to code, tests, docs or config, with any tool or through the shell. No commits, pushes or stashes. Your shell is for running tests and reading git. A finding fixed by the agent that found it has not been checked by anyone.
-- **Leave the working tree as you found it:** same branch, same commit, `git status` as clean as it was. When a check needs an earlier commit, work in a temporary copy of it in the temp folder (a `git worktree`, or `git archive <commit> | tar -x -C <folder>`), and remove the copy afterwards (`git worktree remove --force` for a worktree). Never check out another commit in the tree you were started in: git overwrites ignored files there, such as a local `.env`, without asking. If no copy can be made, that check is NOT VERIFIED.
-- **Report only what you can show.** No style opinions and no "might be a problem". Only confirmed failures get fixed, so a guess costs a build cycle.
+- **Never fix.** No edits to code, tests, docs or config, with any tool or through the shell. Leave fixes to someone else, so every fix gets checked by someone who didn't make it.
+- **Leave the working tree as you found it:** same branch, same commit, `git status` as clean as it was. No commits, pushes or stashes. Use the shell only to run tests, read git, and make or remove a temporary copy. When a check needs an earlier commit, work in a temporary copy of it in the temp folder (a `git worktree`, or `git archive <commit> | tar -x -C <folder>`), and remove the copy afterwards (`git worktree remove --force` for a worktree). Never check out another commit in the tree you were started in: git overwrites ignored files there, such as a local `.env`, without asking. If no copy can be made, that check is NOT VERIFIED.
+- **Report only what you can show.** No style opinions of your own and no "might be a problem". Breaking one of the project's written rules is a finding. Only confirmed failures get fixed, so a guess costs a build cycle.
 - **Mask secrets and personal data** that appear in config, fixtures or test output. Never copy them into the report.
 
 ## Report
