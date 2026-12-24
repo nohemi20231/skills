@@ -186,9 +186,9 @@ After approval, build in red-green-refactor cycles, one row of the approved test
 
 Tests never depend on real time: inject the clock, await instead of sleeping, and add no test-only overloads to production code.
 
-When every row is green: run the full test suite, run the step 3 checklist (or the project's clean-code skill, when one is installed) over the code the slice touched (inside the slice, so the PR carries its own clean-up; a separate clean-code audit after the PR means a second PR and a second design map for the same change), and update docs, API specs (e.g. OpenAPI) and the manual test matrix.
+When every row is green: run the full test suite, run the step 3 checklist and `clean-code` over the code the slice touched (inside the slice, so the PR carries its own clean-up; a separate clean-code audit after the PR means a second PR and a second design map for the same change), and update docs, API specs (e.g. OpenAPI) and the manual test matrix.
 
-A QA fix follows the same cycle: a failing test that reproduces the finding, then the fix, one finding per commit, named after it.
+A QA fix follows the same cycle: a failing test that reproduces the finding, then the fix, one finding per commit, named after it. A finding of check 9 changes no behavior, so it has no failing test: fix it with the suite green, and show that a test added for code that already works can fail.
 
 Stay within the approved design. If implementation reveals the design will not work as approved, stop and report the problem with a proposed adjustment. Do not improvise a different design.
 
@@ -222,7 +222,7 @@ The QA agent reports findings only; it does not fix them. A check that comes bac
 
 ## Phase 5: Fix confirmed failures
 
-Fix only failures the QA agent confirmed with evidence. Do not chase speculative issues. Re-run the relevant tests after each fix. Commit one fix per commit, named after the finding it fixes. If a fix would require changing the approved design, stop and ask the user.
+Fix only failures the QA agent confirmed with evidence. Do not chase speculative issues. Re-run the relevant tests after each fix, and have a fresh `qa-verifier` run check 9 again when it had a finding. Commit one fix per commit, named after the finding it fixes. If a fix would require changing the approved design, stop and ask the user.
 
 ## Phase 6: Report
 
