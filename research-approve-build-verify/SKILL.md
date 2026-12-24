@@ -43,7 +43,7 @@ A project may keep lessons from earlier PRs. Every code change reads them, each 
 | `checks` | before the PR opens, and before the QA when one runs | Phase 4 |
 
 - **With the `agent-grade-and-learn` skill installed**, print a section with its script, and do not open the lessons file whole: `python3 -I <that skill's folder>/scripts/lessons_for.py code tests`. When that script is not there, the installed copy is older than the sections: read its lessons once, before the first edit, a quick fix included, and leave the `Lesson sections read:` line out.
-- **With another lessons file**, search it at each step for the behavior and the files being changed, and read only the lessons that match. The first line then names the steps at which you searched.
+- **With another lessons file**, search it at each step for the behavior and the files being changed, and read only the lessons that match. The first line then holds the names from the table for the steps at which you searched.
 - **With no lessons**, write `Lesson sections read: none` and `Lessons used: none` in the PR description and go on.
 
 Follow the lessons that match the change. The PR description says what was read and what was followed, one line each. A grader reads both, so name only sections that were read and lessons that were followed, those of the design included. When nothing matched, the second line reads `Lessons used: none matched`, with the words you searched for when you searched. "None looked up" is not an answer: look before the PR opens.
@@ -215,7 +215,7 @@ Fix only failures the QA agent confirmed with evidence. Do not chase speculative
 
 ## Phase 6: Report
 
-Write a short report:
+First do what the `checks` lessons ask for after the QA fixes, such as a last full test run. Then write a short report:
 
 - What changed, file by file, in one line each
 - Validation evidence: commands run, test counts, pass/fail results, whether the agents ran by name or through the fallback, and what the nothing-changed check found
