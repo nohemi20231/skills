@@ -23,10 +23,10 @@ Each checkpoint shows the recommended option first. The user approves the list o
 
 ## Scope rules
 
-The SC ids come from the `design-rulebook` skill. When it is installed, its text is the rule; otherwise these lines are.
+The SC ids come from the `design-rulebook` skill. When it is installed, its text is the rule; otherwise these lines are. The refactor sentence of SC-4 below holds either way.
 
 - **SC-1 Source or park.** An item enters scope only with a source: the user's words, a cited production failure that would hit this deployment, or a cited law, carrier or platform rule that applies to it. A cited page counts as a source only when it was fetched and read; a search-result snippet or memory does not. Anything else is one line in `docs/parked.md`.
-- **SC-4 Slice cap.** One PR, about 500 changed production lines (tests excluded), at most 5 technical defaults. Over the cap, cut to the part the user can use and park the rest; the cut is not a question. A refactor that a sourced item needs, by a named rule of `refactor-proposal` or `clean-code`, has that item's source: over the cap it becomes its own slice before the feature, never a parked item.
+- **SC-4 Slice cap.** One PR, about 500 changed production lines (tests excluded), at most 5 technical defaults. Over the cap, cut to the part the user can use and park the rest; the cut is not a question. A refactor that a sourced item needs, by a named rule of the four design skills, has that item's source: over the cap it becomes its own slice before the feature, never a parked item.
 - **SC-6 Process fits risk.** Default is the light loop: research, a one-screen proposal, the scope and design checks, TDD, one QA pass, a PR with its design map. Full process (ADR, contract logs) only for a new module or service, a change to a contract between modules, or a new outside service.
 - **SC-7 Ask-list.** Ask the user only about money (a new paid service, or more than $5/month added), anything hard to undo (deleting data, registrations, external accounts), a request that would exceed twice the slice cap, or behaviour that notifies the user more often or changes what happens to their data.
 - **SC-9 Size.** Each PR reports production, test and doc lines and open items. Flag docs growing faster than code, or open items rising three PRs in a row.
@@ -176,7 +176,7 @@ Parked: automatic refund (docs/parked.md)
 
 Before showing it, have the proposal checked by an agent that did not write it. Launch the `gatekeeper` once for both checks, with the proposal file, the code files it changes and the paths of the `SKILL.md` files of the design skills that are installed:
 
-- **SCOPE CHECK**: which items have no source. Apply its cuts.
+- **SCOPE CHECK**: which items have no source. Put the refactor sentence of SC-4 in the brief. Apply its cuts.
 - **DESIGN CHECK**: does the design follow those skills, names included. On NEEDS WORK, revise the proposal once and run both checks once more, because the revision can add scope. After that the user decides, so do not start a third round.
 
 When that agent is not installed, or its description names no DESIGN CHECK, give what is missing to a fresh `read-only-analyst`: for the scope, the proposal file and the Scope rules above, asking which items to cut or park and why; for the design, the same files as above and these rules:
