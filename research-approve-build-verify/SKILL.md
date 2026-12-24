@@ -19,15 +19,15 @@ Before any research: `git fetch`, list open PRs (`gh pr list`, or the GitHub too
 
 ## Approval mode
 
-Each checkpoint shows the recommended option first. The user approves the list of slices once per increment (one line per slice). After that, a slice proposal waits for the user only when it carries an ask-list item (`design-rulebook` SC-7), a contract change, or anything hard to reverse; otherwise show it (one screen) and continue to Phase 3. Without an approved slice list, every proposal waits as before. When the user has said "auto-approve" (or "continue with my recommended options") for the session, the recommended option counts as approved: record the decision with the date in `docs/architecture/STATE.md` (or in the PR description when the repo has no such file) and move on. Contract changes and anything hard to reverse still wait for the user.
+Each checkpoint shows the recommended option first. The user approves the list of slices once per increment (one line per slice). After that, a slice proposal waits for the user only when it carries an ask-list item (`design-rulebook` SC-7), a contract change, anything hard to reverse, or a design check that still says NEEDS WORK; otherwise show it (one screen) and continue to Phase 3. Without an approved slice list, every proposal waits as before. When the user has said "auto-approve" (or "continue with my recommended options") for the session, the recommended option counts as approved: record the decision with the date in `docs/architecture/STATE.md` (or in the PR description when the repo has no such file) and move on. Contract changes, anything hard to reverse and a design check that still says NEEDS WORK wait for the user.
 
 ## Scope rules
 
 The SC ids come from the `design-rulebook` skill. When it is installed, its text is the rule; otherwise these lines are.
 
 - **SC-1 Source or park.** An item enters scope only with a source: the user's words, a cited production failure that would hit this deployment, or a cited law, carrier or platform rule that applies to it. A cited page counts as a source only when it was fetched and read; a search-result snippet or memory does not. Anything else is one line in `docs/parked.md`.
-- **SC-4 Slice cap.** One PR, about 500 changed production lines (tests excluded), at most 5 technical defaults. Over the cap, cut to the part the user can use and park the rest; the cut is not a question.
-- **SC-6 Process fits risk.** Default is the light loop: research, a one-screen proposal, the scope check, TDD, one QA pass, a PR with its design map. Full process (ADR, contract logs) only for a new module or service, a change to a contract between modules, or a new outside service.
+- **SC-4 Slice cap.** One PR, about 500 changed production lines (tests excluded), at most 5 technical defaults. Over the cap, cut to the part the user can use and park the rest; the cut is not a question. A refactor that a sourced item needs, by a named rule of `refactor-proposal` or `clean-code`, has that item's source: over the cap it becomes its own slice before the feature, never a parked item.
+- **SC-6 Process fits risk.** Default is the light loop: research, a one-screen proposal, the scope and design checks, TDD, one QA pass, a PR with its design map. Full process (ADR, contract logs) only for a new module or service, a change to a contract between modules, or a new outside service.
 - **SC-7 Ask-list.** Ask the user only about money (a new paid service, or more than $5/month added), anything hard to undo (deleting data, registrations, external accounts), a request that would exceed twice the slice cap, or behaviour that notifies the user more often or changes what happens to their data.
 - **SC-9 Size.** Each PR reports production, test and doc lines and open items. Flag docs growing faster than code, or open items rising three PRs in a row.
 
@@ -59,7 +59,7 @@ Apart from the optional `gatekeeper`, the subagents this workflow launches are t
 
 | Agent | Tools | Launched for |
 |---|---|---|
-| `read-only-analyst` | Read, Grep, Glob | the three research roles (Phase 1), the scope check when there is no `gatekeeper` (Phase 2), the docs-only check |
+| `read-only-analyst` | Read, Grep, Glob | the three research roles (Phase 1), the scope and design checks when there is no `gatekeeper` (Phase 2), the docs-only check |
 | `qa-verifier` | Read, Grep, Glob, Bash | independent QA (Phase 4): runs suites and reads git; no editing tools, and its rules forbid changing code, tests, docs or config through the shell |
 
 **Create them before the first launch** (in Phase 0, when the workflow runs). For each agent the session does not already offer:
@@ -126,14 +126,14 @@ Before editing anything, launch three `read-only-analyst` agents in parallel (se
 Merge the three reports into a design proposal. The analysts cannot run commands: run the ones their reports name under "Unverified" before those points go into the proposal. What a report lists as left out of a complete-list search goes into Risks, or is searched before the proposal is written. Present it in this order:
 
 1. **Architecture diagram first**: components touched, new pieces, and how data and calls flow. Then any sequence or data-model diagrams that help.
-2. The smallest change that delivers the feature, file by file.
+2. **The design, file by file**: the one that follows `software-design`, `software-architecture`, `refactor-proposal` and `clean-code` best. Open the four skills before choosing it (those that are installed). A smaller diff is not a reason to choose a design. What gets built stays inside the scope table. When a design with fewer changes was passed over, or the skills call for a refactor first, say so in one line with the rule.
 3. Risks from the impact analyst and how the design handles each.
 4. The test plan and validation matrix.
 5. **Lessons used**: each matching lesson id and how the design follows it, or "not relevant" with a reason.
 6. **Scope table**: every scope item with its source (`design-rulebook` SC-1: the user's words, a cited failure that would hit this deployment, or a cited rule that applies to it), the estimated production lines against the slice cap (SC-4), and the parked items, one line each, added to `docs/parked.md`.
 7. Questions for the user: only ask-list items (SC-7). Decide everything else and list it as technical defaults (at most 5).
 
-The proposal opens with the lines `- **Branch:** <branch>`, `- **Status:** ...` and `- **Base:** <commit>`; before any code, the status reads `APPROVED` with its source (the user's words, or the approved slice list). A PR check or hook may match the first two lines. **Base** is the commit the analysts read: the `git rev-parse HEAD` line of the record taken before their launch (see Agents). With it, a reader can still resolve every `path:line` in the proposal after the build has moved the lines. Check every claim the proposal makes about existing code against the code itself (file and line) before writing it down. Write user-facing text (replies, error messages) word for word in the proposal.
+The proposal opens with the lines `- **Branch:** <branch>`, `- **Status:** ...` and `- **Base:** <commit>`, then the `- **Design check:**` line once that check has run; before any code, the status reads `APPROVED` with its source (the user's words, or the approved slice list). A PR check or hook may match the first two lines. **Base** is the commit the analysts read: the `git rev-parse HEAD` line of the record taken before their launch (see Agents). With it, a reader can still resolve every `path:line` in the proposal after the build has moved the lines. Check every claim the proposal makes about existing code against the code itself (file and line) before writing it down. Write user-facing text (replies, error messages) word for word in the proposal.
 
 A proposal for a small slice looks like this (headings and order fixed, content illustrative):
 
@@ -142,6 +142,7 @@ A proposal for a small slice looks like this (headings and order fixed, content 
 - **Branch:** feature/order-cancel
 - **Status:** PROPOSED
 - **Base:** 3f2a9c1
+- **Design check:** SOUND
 
 ### Architecture
 [diagram: OrderController -> OrderService.cancel -> OrderRepository; emits OrderCancelled event]
@@ -173,7 +174,19 @@ Parked: automatic refund (docs/parked.md)
 - none (technical default: no automatic refund in this slice)
 ```
 
-Before showing it, run the `gatekeeper` (Job 4, scope check) on the proposal file and apply its cuts. When that agent is not installed, give the proposal file and the Scope rules above to a fresh `read-only-analyst`, ask it which items to cut or park and why, and apply its cuts. Then stop for approval as the Approval mode says. Do not write or modify any code before the proposal is approved, by the user or by the approved slice list when it carries no ask-list item. If the user requests changes, revise the proposal and wait again.
+Before showing it, have the proposal checked by an agent that did not write it. Launch the `gatekeeper` once for both checks, with the proposal file, the code files it changes and the paths of the `SKILL.md` files of the design skills that are installed:
+
+- **SCOPE CHECK**: which items have no source. Apply its cuts.
+- **DESIGN CHECK**: does the design follow those skills, names included. On NEEDS WORK, revise the proposal once and run both checks once more, because the revision can add scope. After that the user decides, so do not start a third round.
+
+When that agent is not installed, or its description names no DESIGN CHECK, give what is missing to a fresh `read-only-analyst`: for the scope, the proposal file and the Scope rules above, asking which items to cut or park and why; for the design, the same files as above and these rules:
+
+- The skills are the standard, not the analyst's taste: every finding names the skill and section it breaks and the design that follows the rule.
+- Each new name is judged before its explanation is read.
+- The size of the diff is no argument, for or against.
+- The answer is SOUND or NEEDS WORK, with at most 2 must-fix findings; the others are notes. Only a must-fix makes it NEEDS WORK.
+
+Write the last design verdict into the proposal, under the Base line: `- **Design check:** SOUND`, or `- **Design check:** NEEDS WORK`, with each open must-fix and your answer to it in one line. Add `(not read: <skill>)` for a design skill the check did not have; with none of the four, write `not run` in place of the verdict. Then stop for approval as the Approval mode says. Do not write or modify any code before the proposal is approved, by the user or by the approved slice list when nothing in the Approval mode makes it wait. If the user requests changes, revise the proposal and wait again.
 
 ## Phase 3: Implement with TDD
 
@@ -263,5 +276,5 @@ A session that ends before the merge has said so in its Phase 6 report: the PR i
 ## Rules throughout
 
 - Never put real secrets, credentials or production data in prompts, tests or fixtures.
-- Keep the diff minimal; no unrelated refactors or formatting changes.
+- Change only what the approved design needs; no unrelated refactors or formatting changes.
 - Match the existing codebase's style over personal preference.
