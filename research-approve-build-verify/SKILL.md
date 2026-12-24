@@ -7,7 +7,7 @@ description: Use when adding a feature that touches several files, modules or se
 
 A workflow for adding a feature to a codebase that already works and must keep working. No single agent both builds and grades the work, and no code is written until the user approves the design.
 
-Skip this workflow for one-line fixes, config tweaks or small isolated changes; use a single agent with TDD instead, which loads the coding skills first too (see "Load the coding skills" in Phase 3). Use it when the feature touches several files, modules or services. Docs-only PRs skip the workflow but not the check: before merge, one fresh `read-only-analyst` (see Agents) compares every claim in the docs with the code, and the author never merges its own unchecked docs PR. Every PR, these included, gets its design map (`pr-design-map`).
+Skip this workflow for one-line fixes, config tweaks or small isolated changes; use a single agent with TDD instead. Use it when the feature touches several files, modules or services. Docs-only PRs skip the workflow but not the check: before merge, one fresh `read-only-analyst` (see Agents) compares every claim in the docs with the code, and the author never merges its own unchecked docs PR. Every PR, these included, gets its design map (`pr-design-map`).
 
 Skipping the workflow does not skip the kept lessons. A quick fix has no design, so it reads the lessons for the code, the tests and the checks before the PR, each at its own step, and writes the two lesson lines in the PR description (see "Kept lessons").
 
@@ -177,9 +177,7 @@ Before showing it, run the `gatekeeper` (Job 4, scope check) on the proposal fil
 
 ## Phase 3: Implement with TDD
 
-**Load the coding skills before writing any code, in any language**: `tdd` and `clean-code`, each one that is installed. Load them again before fixing what the QA or a review found (Phase 5). To load a skill is to open it with the Skill tool, or to read its `SKILL.md` in full where there is no such tool. Seeing its name in a list, or following the short steps below from memory, is not loading it. A subagent that writes code loads them itself: it does not have what this session loaded. The short steps below are for a place where the skills are not installed.
-
-After approval, build in red-green-refactor cycles, one row of the approved test plan per cycle. Never write several tests ahead of the code, and never write code for a row before its test has failed. Before the first cycle, read the `tests` and `code` lessons (see "Kept lessons") and follow the ones that match.
+After approval, build in red-green-refactor cycles, one row of the approved test plan per cycle. Build with `tdd` and `clean-code`. Never write several tests ahead of the code, and never write code for a row before its test has failed. Before the first cycle, read the `tests` and `code` lessons (see "Kept lessons") and follow the ones that match.
 
 1. **Red.** Write one test for the next row. When it names a type, method, field or constant that does not exist yet, add a stub so it compiles: a signature with the default body a Java IDE generates (`return null;` for an object, `return 0;` or `return false;` for a primitive, an empty body for `void`); replace a generated throw or `TODO()`. No line before the assertion calls a method on a stub's return value or unboxes it into a primitive (a stubbed builder in Arrange, `find(id).total()` in Act); Arrange builds new types with their constructors. Assert on the returned object itself (`assertThat(result).isEqualTo(...)`, or one field with `extracting(Order::total)` or `returns(5, Order::total)`; not `extracting` with several functions, `satisfies` or `matches`, which run their function on the `null`), so a `null` fails on the assertion and not with a `NullPointerException`. For a `void` stub, assert on the state the call should change; when the call it should make on one of your own ports is the behavior, check it with Mockito `verify` on a mock of that port, with the exact argument, and write no class only to record calls (`tdd`, "Test doubles"). A failed `verify` is an `AssertionError` too. A primitive stub already returns `0` or `false`, so a test that expects that value passes at once: take a row that expects another value first. A later row that expects the default may pass on its first run; show that it can fail (`tdd`, "Pinning code that already works", step 3). Run the test and confirm it fails on its assertion, not on a compile error or an exception. Commit the test with its stub as `test(<module>): ...`, so the red step is on record.
 2. **Green.** Write the least production code that makes that test pass, following the conventions the mapper found. Run the test, then the module's suite. Commit as `feat(<module>): ...` or `fix(<module>): ...`.
@@ -208,12 +206,23 @@ Launch the `qa-verifier` agent (see Agents), which has not seen the implementati
 6. The proposal's "Lessons used" list was followed, and so were the other lessons in the brief.
 7. Tests use an injected clock, no sleeps and no test-only overloads; no value, call or step is copied three times. Every new or changed test follows the project's test-style rules (in `CLAUDE.md` or equivalent), when it has them.
 8. Red came first: every `feat`/`fix` commit is preceded by a `test` commit; at that `test` commit the new test compiles and the runner reports a failure (`AssertionError`), not an error, and the commit's production lines are stub signatures, field or constant declarations, and default returns (`return null;`, `return 0;`, `return false;`, an empty `void` body) only. Check at least three cycles, each in a temporary copy of its `test` commit. Stubs are gone: across every `test` commit, not only the sampled ones, `git diff <base>..HEAD` (with `<base>` from the proposal's Base line) adds no `return null;`, and no stub method still has its `test` commit's body at HEAD.
+9. The changed code and its tests follow `clean-code` and `tdd`. Open both skills, then answer these for the code and tests this change added or touched, and nothing else:
+
+   | Question | Rule comes from |
+   |---|---|
+   | Do the names of variables, methods and classes say what they are? | `clean-code` |
+   | Is a method too long, or code repeated? | `clean-code` |
+   | Does each test check one behavior, and does its name say which? | `tdd` |
+   | Is everything tested: the approved test list, errors, bad input and the edges? | `tdd` and the approved design |
+   | Is each test needed, or does another test already check the same thing? | this check |
+
+   Each finding names the rule and the line. An opinion with no rule behind it is not a finding.
 
 The QA agent reports findings only; it does not fix them. A check that comes back not verified is not a pass: it goes in the Phase 6 report as still open.
 
 ## Phase 5: Fix confirmed failures
 
-Load `tdd` and `clean-code` again first (see Phase 3). Fix only failures the QA agent confirmed with evidence. Do not chase speculative issues. Re-run the relevant tests after each fix. Commit one fix per commit, named after the finding it fixes. If a fix would require changing the approved design, stop and ask the user.
+Fix only failures the QA agent confirmed with evidence. Do not chase speculative issues. Re-run the relevant tests after each fix. Commit one fix per commit, named after the finding it fixes. If a fix would require changing the approved design, stop and ask the user.
 
 ## Phase 6: Report
 
